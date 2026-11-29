@@ -237,3 +237,11 @@ test("index.html：push.js 在 account.js 之前載入", () => {
   assert.ok(scripts.indexOf("push.js") >= 0);
   assert.ok(scripts.indexOf("push.js") < scripts.indexOf("account.js"));
 });
+
+test("推播區塊：沒有裝置時（deviceList 是 null）不會把 null 印成文字", () => {
+  const draw = SRC.slice(SRC.indexOf("async function draw("), SRC.indexOf("function section("));
+  const call = draw.slice(draw.lastIndexOf("box.replaceChildren("));
+  assert.match(call, /deviceList\(rows, thisEndpoint\)/);
+  assert.match(call, /^box\.replaceChildren\(\.\.\.\[[\s\S]*\]\.filter\(\(c\) => c !== null\)\);/);
+  assert.match(SRC, /if \(rows\.length === 0\) return null;/, "deviceList 仍可能回傳 null，所以上面一定要過濾");
+});

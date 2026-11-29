@@ -352,6 +352,14 @@ function h(tag, attrs = {}, ...children) {
   return node;
 }
 
+/**
+ * replaceChildren／append 用：拿掉 null、undefined、false。
+ * replaceChildren(null) 會把 null 印成文字「null」（推播區塊在 web_push 關閉時回傳 null）。
+ */
+function children(...items) {
+  return items.filter((c) => c !== null && c !== undefined && c !== false);
+}
+
 function say(text, tone = "ok") {
   const box = byId("my-rules-status");
   box.className = `form-status ${tone}`;
@@ -838,16 +846,16 @@ function renderPush() {
 function renderRules(recordEvent) {
   byId("my-rules").hidden = false;
   const schedule = window.FxApp && window.FxApp.scheduleHint ? window.FxApp.scheduleHint() : "";
-  byId("my-rules-body").replaceChildren(
+  byId("my-rules-body").replaceChildren(...children(
     renderEmailSwitch(),
     renderNotifyWindow(),
-    renderPush(),
+    renderPush(), // web_push 沒開時是 null
     schedule ? h("p", { class: "hint" }, schedule) : null,
     ...sortRules(state.rules, publicList).map(ruleRow),
     addForm(recordEvent),
     h("h3", { class: "section-title" }, "帳號"),
     deleteSection(),
-  );
+  ));
 }
 
 function renderNotifications() {
@@ -912,7 +920,7 @@ if (typeof module !== "undefined" && module.exports) {
     addOptions, defaultAddCode, sortRules, suggestTarget, tickHint, quickTargets,
     windowOptions, notifyWindow, windowLabel, inWindow, windowNote,
     personalCurrencies, ruleStatusText, errorMessage, normalizeConfirm, isConfirmed,
-    isAccountGone, deleteErrorMessage, CONFIRM_TEXT,
+    isAccountGone, deleteErrorMessage, CONFIRM_TEXT, children,
   };
 } else {
   window.FxAccount = { start };

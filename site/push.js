@@ -386,14 +386,16 @@
       ? h("p", { class: "hint" }, "這台裝置已開啟推播。要停止，按下面列表裡的「關閉這台」。")
       : statusBlock(pushStatus(browserEnv()), showExplainer));
     slot.append(action());
-    box.replaceChildren(
+    // deviceList 沒有裝置時是 null；replaceChildren(null) 會印出文字「null」，所以先過濾
+    box.replaceChildren(...[
       h("h3", { class: "section-title" }, "推播通知"),
       h("div", { class: "email-switch" },
         h("span", {}, "這台裝置"),
         h("span", { class: on ? "pill on" : "pill off" }, on ? "開啟" : "未開啟")),
       slot,
       deviceList(rows, thisEndpoint),
-      relationTable());
+      relationTable(),
+    ].filter((c) => c !== null));
   }
 
   /**

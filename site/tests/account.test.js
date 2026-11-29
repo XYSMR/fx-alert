@@ -304,3 +304,24 @@ test("時段外到價：卡片說明「不在通知時段，時段開始後再�
   const [sent] = a.personalCurrencies([jpy], [{ ...rule, state: "triggered" }], profile, TPE("2026-11-16T02:35:00"));
   assert.equal(sent.notify_note, null);
 });
+
+// ---------- 畫面不出現「null」 ----------
+
+test("children：拿掉 null、undefined、false，其他保留（0、空字串也保留）", () => {
+  const el = { tag: "p" };
+  assert.deepEqual(a.children(el, null, undefined, false, "文字", 0, ""), [el, "文字", 0, ""]);
+  assert.deepEqual(a.children(), []);
+});
+
+test("設定頁：可能是 null 的區塊都經過 children()，不會把 null 印成文字（web_push 關閉時推播區塊是 null）", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../account.js"), "utf8");
+  const body = src.slice(src.indexOf("function renderRules("), src.indexOf("function renderNotifications("));
+  assert.match(body, /replaceChildren\(\.\.\.children\(/);
+  assert.match(body, /renderPush\(\)/);
+  // 其他直接呼叫 replaceChildren 的地方，參數裡不能有「: null」這種可能是 null 的寫法
+  const calls = [...src.matchAll(/replaceChildren\(([^;]*?)\);/gs)].map((m) => m[1]);
+  for (const args of calls) {
+    if (args.startsWith("...children(")) continue;
+    assert.doesNotMatch(args, /:\s*null\b|renderPush\(\)/, args.slice(0, 80));
+  }
+});

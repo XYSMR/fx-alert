@@ -1,0 +1,108 @@
+// node --test site/tests/*.test.js
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const l = require("../layout.js");
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  };
+}
+
+test("decideLayout：登入照 flag；訪客照這台裝置的紀錄", () => {
+  assert.equal(l.decideLayout({ loggedIn: true, flagOn: true, remembered: false }), "v2");
+  assert.equal(l.decideLayout({ loggedIn: true, flagOn: false, remembered: true }), "v1", "登入時 flag 優先");
+  assert.equal(l.decideLayout({ loggedIn: false, flagOn: false, remembered: true }), "v2");
+  assert.equal(l.decideLayout({ loggedIn: false, flagOn: true, remembered: false }), "v1");
+});
+
+test("readRemembered／writeRemembered：記住、忘掉；讀寫失敗不出錯", () => {
+  const s = memoryStorage();
+  assert.equal(l.readRemembered(s), false);
+  l.writeRemembered(s, true);
+  assert.equal(s.getItem(l.STORAGE_KEY), "v2");
+  assert.equal(l.readRemembered(s), true);
+  l.writeRemembered(s, false);
+  assert.equal(l.readRemembered(s), false);
+  const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
+  assert.equal(l.readRemembered(broken), false);
+  assert.doesNotThrow(() => l.writeRemembered(broken, true));
+});
+
+test("effectiveLayout：新版的畫面還沒載入時一律用舊版（不會出現空白頁）", () => {
+  assert.equal(l.effectiveLayout("v2", false), "v1");
+  assert.equal(l.effectiveLayout("v2", true), "v2");
+  assert.equal(l.effectiveLayout("v1", true), "v1");
+});
+
+/** 在假的瀏覽器裡跑 layout.js，回傳 <html> 的 data-layout 和收到的事件 */
+function browser({ remembered = false } = {}) {
+  const attrs = {};
+  const listeners = {};
+  const events = [];
+  const storage = memoryStorage();
+  if (remembered) storage.setItem(l.STORAGE_KEY, "v2");
+  const document = {
+    documentElement: { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } },
+    addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
+    dispatchEvent: (e) => { events.push(e); (listeners[e.type] || []).forEach((fn) => fn(e)); },
+  };
+  class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+  const sandbox = { document, localStorage: storage, CustomEvent };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../layout.js"), "utf8"), sandbox);
+  const flags = (loggedIn, newLayout) =>
+    document.dispatchEvent(new CustomEvent("fx:flags", { detail: { loggedIn, flags: { new_layout: newLayout } } }));
+  return { sandbox, attrs, events, storage, flags };
+}
+
+test("瀏覽器：沒有新版畫面時，就算 flag 開啟也維持舊版", () => {
+  const b = browser();
+  assert.equal(b.attrs["data-layout"], "v1");
+  b.flags(true, true);
+  assert.equal(b.attrs["data-layout"], "v1");
+  assert.equal(b.storage.getItem(l.STORAGE_KEY), "v2", "但已經記住這台裝置");
+});
+
+test("瀏覽器：登入且 flag 開 → 新版；登出後訪客畫面也是新版；之後登入 flag 關 → 回舊版並忘掉", () => {
+  const b = browser();
+  assert.equal(b.sandbox.FxLayout.register({}), "v1", "訪客、沒記住：舊版");
+  b.flags(true, true);
+  assert.equal(b.attrs["data-layout"], "v2");
+  b.flags(false, false); // 登出
+  assert.equal(b.attrs["data-layout"], "v2");
+  b.flags(true, false); // kill switch 或換成沒開的帳號
+  assert.equal(b.attrs["data-layout"], "v1");
+  assert.equal(b.storage.getItem(l.STORAGE_KEY), null);
+  b.flags(false, false);
+  assert.equal(b.attrs["data-layout"], "v1");
+});
+
+test("瀏覽器：這台裝置之前記住了 → 一打開（還沒登入）就是新版", () => {
+  const b = browser({ remembered: true });
+  assert.equal(b.sandbox.FxLayout.register({}), "v2");
+  assert.equal(b.sandbox.FxLayout.current(), "v2");
+  assert.ok(b.events.some((e) => e.type === "fx:layout" && e.detail.layout === "v2"));
+});
+
+test("瀏覽器裡只往全域放 FxLayout", () => {
+  const b = browser();
+  assert.deepEqual(Object.keys(b.sandbox).filter((k) => !["document", "localStorage", "CustomEvent", "window"].includes(k)),
+    ["FxLayout"]);
+  assert.deepEqual(Object.keys(b.sandbox.FxLayout).sort(), ["current", "register"]);
+});
+
+test("index.html：layout.js 在 flags.js 之前載入、有 v2.css", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(scripts.indexOf("layout.js") >= 0 && scripts.indexOf("layout.js") < scripts.indexOf("flags.js"));
+  assert.match(html, /<link rel="stylesheet" href="v2\.css">/);
+});

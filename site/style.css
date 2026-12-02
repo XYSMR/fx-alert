@@ -5,7 +5,8 @@
    還沒問完、沒登入、問不到都算「不是 on」，所以新功能預設看不到。 */
 html:not([data-flag-trip_plan="on"]) [data-flag="trip_plan"],
 html:not([data-flag-quick_target="on"]) [data-flag="quick_target"],
-html:not([data-flag-web_push="on"]) [data-flag="web_push"] { display: none !important; }
+html:not([data-flag-web_push="on"]) [data-flag="web_push"],
+html:not([data-flag-new_layout="on"]) [data-flag="new_layout"] { display: none !important; }
 
 :root {
   --bg: #f6f7f9;
@@ -23,6 +24,7 @@ html:not([data-flag-web_push="on"]) [data-flag="web_push"] { display: none !impo
   --red-bg: #fdecec;
   --green: #1d6b3a;
   --green-bg: #e7f5ec;
+  --chip: #eef0f3;          /* 新版面（Figma v2）：區間切換、狀態標籤、試算結果的底色 */
   --radius: 14px;
   font-family: system-ui, -apple-system, "Segoe UI", "Microsoft JhengHei", "PingFang TC",
     "Noto Sans TC", sans-serif;

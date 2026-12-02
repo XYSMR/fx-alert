@@ -700,6 +700,7 @@ site/
   pwa.js  sw.js  manifest.webmanifest  icons/
                                     加到主畫面（PWA）；sw.js 收推播、不做離線快取
   push.js                           設定頁的推播通知（web_push flag 開啟時才顯示）
+  layout.js  v2.css  flags/         新版面（new_layout flag）：版面切換、共用元件、國旗（flag-icons，MIT）
   vendor/                           Chart.js、supabase-js
   samples/  tests/                  本機預覽資料、前端測試（不部署）
 supabase/
@@ -712,6 +713,7 @@ scripts/                            simulate_trip_rules.py（提醒次數模擬�
 tests/                              Python 測試；tests/db/ 是資料庫（RLS、pg_cron）測試；tests/fixtures/ 對照檔
 docs/multi-user.md                  多人版設計、切換與退回流程
 docs/trip-plan.md                   出國換匯計畫的設計、規則、測試與維護
+docs/new-layout.md                  新版面（Figma v2）的決定、版面切換、PR 拆法
 docs/web-push.md                    PWA、手機推播的設計（白名單、權限、Email 與推播的關係、sw.js 更新、手動測試）
 supabase/reports/web_push_health.sql 推播健康報表（rollout 期間每天看；只有彙總數字）
 ```

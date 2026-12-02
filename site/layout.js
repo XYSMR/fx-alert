@@ -1,0 +1,85 @@
+// 新版面（Figma v2）的開關：決定這台裝置用舊版（v1）還是新版（v2）。設計見 docs/new-layout.md。
+//
+// - 登入時：照 new_layout flag（資料庫判斷，現在只開給 admin）。flag 開啟就記在這台裝置上。
+// - 登出（訪客）時：這台裝置之前記住要用新版，就用新版。flag 沒辦法判斷訪客，所以用這個方式只對你的裝置開。
+// - 登入後 flag 是關的：忘掉這台裝置的紀錄，回到舊版（kill switch 也會在下次登入時生效）。
+// - 新版的畫面（layout2.js）還沒載入時一律用舊版：不會出現空白頁。
+//
+// 結果寫在 <html data-layout="v1|v2">，並發出 fx:layout 事件讓新版重畫。
+"use strict";
+
+(function () {
+  const STORAGE_KEY = "fx-layout";
+  const V1 = "v1";
+  const V2 = "v2";
+
+  /** 要用哪個版面（純函式） */
+  function decideLayout({ loggedIn, flagOn, remembered }) {
+    if (loggedIn) return flagOn ? V2 : V1;
+    return remembered ? V2 : V1;
+  }
+
+  /** 讀這台裝置的紀錄；無痕模式等讀不到時當作沒有 */
+  function readRemembered(storage) {
+    try {
+      return storage.getItem(STORAGE_KEY) === V2;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 登入後依 flag 記住或忘掉；寫不進去沒關係（只是登出後回到舊版） */
+  function writeRemembered(storage, on) {
+    try {
+      if (on) storage.setItem(STORAGE_KEY, V2);
+      else storage.removeItem(STORAGE_KEY);
+    } catch {
+      // 忽略
+    }
+  }
+
+  /** 實際套用的版面：新版的畫面還沒準備好就用舊版 */
+  function effectiveLayout(wanted, rendererReady) {
+    return wanted === V2 && rendererReady ? V2 : V1;
+  }
+
+  // ---------- 瀏覽器 ----------
+
+  let wanted = V1;
+  let renderer = null;
+
+  function apply(win) {
+    const layout = effectiveLayout(wanted, renderer !== null);
+    const root = win.document.documentElement;
+    if (root.getAttribute("data-layout") !== layout) root.setAttribute("data-layout", layout);
+    win.document.dispatchEvent(new win.CustomEvent("fx:layout", { detail: { layout } }));
+    return layout;
+  }
+
+  function start(win) {
+    wanted = decideLayout({ loggedIn: false, flagOn: false, remembered: readRemembered(win.localStorage) });
+    apply(win);
+    win.document.addEventListener("fx:flags", (event) => {
+      const { loggedIn, flags } = event.detail || {};
+      const flagOn = Boolean(flags && flags.new_layout);
+      if (loggedIn) writeRemembered(win.localStorage, flagOn);
+      wanted = decideLayout({ loggedIn: Boolean(loggedIn), flagOn, remembered: readRemembered(win.localStorage) });
+      apply(win);
+    });
+  }
+
+  const exported = { STORAGE_KEY, decideLayout, readRemembered, writeRemembered, effectiveLayout };
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = exported;
+  } else {
+    start(window);
+    window.FxLayout = {
+      /** 新版的畫面（layout2.js）載入後呼叫，之後才會真的切到新版 */
+      register(r) {
+        renderer = r;
+        return apply(window);
+      },
+      current: () => effectiveLayout(wanted, renderer !== null),
+    };
+  }
+})();

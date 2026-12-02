@@ -1,0 +1,158 @@
+/* 新版面（Figma「FX Alert 介面設計」v2）的共用元件。設計見 docs/new-layout.md。
+ *
+ * - 所有規則都在 .v2 底下：舊版（v1）完全不受影響。
+ * - 顏色只用 style.css 的變數（名稱和設計稿的變數相同），這裡不寫死任何顏色。
+ * - 漲跌一律用 --muted（灰色），不用紅綠：避免看起來像在建議什麼時候換（site/tests/v2-css.test.js 檢查）。
+ * - 字型沿用 style.css 的系統字型：設計稿的 Noto Sans TC 要從外部載入，會放寬 CSP，所以不用。
+ */
+
+/* ---------- 版面切換：<html data-layout="v2"> 時只顯示新版 ---------- */
+html[data-layout="v2"] body > :not(.v2):not(script) { display: none !important; }
+html:not([data-layout="v2"]) .v2 { display: none !important; }
+/* style.css 的 body 限寬 1040px、有內距、行高 1.5；新版的寬度和內距由 .v2 自己決定（設計稿：1080 寬、內容 1040） */
+html[data-layout="v2"] body { max-width: none; padding: 0; }
+
+.v2 {
+  line-height: normal;   /* 設計稿的行高是 normal；長段落另外設定 */
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 24px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 卡片 ---------- */
+.v2-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px 22px;
+  min-width: 0;
+}
+.v2-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.v2-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
+.v2-sub { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.v2-note { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* ---------- 國旗徽章：flags/XXX.svg（flag-icons，MIT） ---------- */
+.v2-flag {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  background: var(--blue-bg);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.v2-flag img { display: block; width: 36px; height: 36px; }
+
+/* ---------- 常用幣別卡（Rate KPI Card） ---------- */
+.v2-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.v2-kpi[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.v2-kpi-top { display: flex; align-items: center; gap: 10px; }
+.v2-kpi-name { font-size: 15px; font-weight: 700; }
+.v2-kpi-rate { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.v2-kpi-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.v2-kpi-spark { width: 80px; height: 28px; flex: none; }
+
+/* 漲跌：一律灰色（▲▼ 只表示方向，不帶顏色） */
+.v2-change { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+
+/* ---------- 幣別列表的一列（Currency Row） ---------- */
+.v2-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.v2-row-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; }
+.v2-row-rate { width: 110px; text-align: right; font-size: 16px; font-weight: 700; }
+.v2-row-change { width: 80px; text-align: right; font-size: 14px; font-weight: 500; color: var(--muted); }
+.v2-row-action { width: 80px; text-align: right; font-size: 14px; font-weight: 500; }
+
+/* ---------- 按鈕、連結 ---------- */
+.v2-btn {
+  display: inline-block;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--blue);
+  color: var(--surface);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+}
+.v2-btn--white { background: var(--surface); color: var(--blue); padding: 10px 18px; }
+.v2-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--blue);
+  cursor: pointer;
+  text-decoration: none;
+}
+.v2-btn:focus-visible, .v2-link:focus-visible, .v2-kpi:focus-visible, .v2-tab:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---------- 狀態標籤（Status Pill） ---------- */
+.v2-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--chip);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- 區間切換（7 天／30 天／90 天／1 年） ---------- */
+.v2-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--chip);
+}
+.v2-tab {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.v2-tab[aria-selected="true"] { background: var(--surface); color: var(--text); font-weight: 700; }
+
+/* ---------- 資料狀態（頁首的「資料正常・02:05 更新」） ---------- */
+.v2-live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--green); }
+.v2-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.v2-live[data-tone="warn"] { color: var(--amber); }
+.v2-live[data-tone="error"] { color: var(--red); }

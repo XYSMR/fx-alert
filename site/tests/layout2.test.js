@@ -92,18 +92,6 @@ test("dayChangeText：▲▼ 只表示方向，寫「較前一營業日」，不
   for (const p of [1.2, -1.2, 0, null]) assert.ok(!v.dayChangeText(p).includes("今天"));
 });
 
-test("sparkPoints：寬 80、高 28，最高點在上、最低點在下；資料不足時空字串", () => {
-  const pts = v.sparkPoints(["1", "3", "2"]).split(" ").map((p) => p.split(",").map(Number));
-  assert.equal(pts.length, 3);
-  assert.deepEqual(pts[0], [0, 26]);
-  assert.deepEqual(pts[1], [40, 2]);
-  assert.equal(pts[2][0], 80);
-  assert.equal(v.sparkPoints(["1"]), "");
-  assert.equal(v.sparkPoints(["2", "2"]), "0.0,14.0 80.0,14.0", "沒有變動時畫在中間");
-});
-
-// ---------- 走勢圖 ----------
-
 test("seriesForRange：7 天用每 30 分鐘的牌告（history），只留區間內的點", () => {
   const history = [
     [new Date(NOW - 8 * DAY).toISOString(), "0.2000"],
@@ -520,4 +508,16 @@ test("按鈕念出來的名稱包含畫面上的字：卡片、清單的列不�
   assert.equal((src.match(/h\("span", \{ class: "visually-hidden" \}, "。顯示走勢和試算"\)/g) || []).length, 2);
   assert.ok(!src.includes('"aria-label": "近 30 天變動讀取中"'), "漲跌幅不用自訂名稱（讀取中念「…」，和畫面一樣）");
   assert.ok(src.includes('h("span", { class: "visually-hidden" }, "近 30 天 ")'));
+});
+
+// ---------- 常用幣別卡（PM 2026-12-04） ----------
+
+test("常用幣別卡：沒有迷你走勢線；窄畫面 2×2，不用左右滑和圓點", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!src.includes("v2-kpi-spark") && !src.includes("sparkPoints"), "迷你走勢線已移除");
+  assert.ok(!src.includes("v2-kpi-dot") && !src.includes("scrollLeft"), "圓點、左右滑已移除");
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  assert.ok(!css.includes("scroll-snap") && !css.includes(".v2-kpi-dot") && !css.includes("spark"));
+  const narrow = css.slice(css.indexOf("@media (max-width: 900px)"));
+  assert.ok(narrow.slice(0, narrow.indexOf("\n}")).includes(".v2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }"), "900px 以下 2×2");
 });

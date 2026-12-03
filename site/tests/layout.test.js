@@ -43,7 +43,7 @@ test("effectiveLayout：新版的畫面還沒載入時一律用舊版（不會�
 });
 
 /** 在假的瀏覽器裡跑 layout.js，回傳 <html> 的 data-layout 和收到的事件 */
-function browser({ remembered = false } = {}) {
+function browser({ remembered = false, search = "" } = {}) {
   const attrs = {};
   const listeners = {};
   const events = [];
@@ -55,7 +55,7 @@ function browser({ remembered = false } = {}) {
     dispatchEvent: (e) => { events.push(e); (listeners[e.type] || []).forEach((fn) => fn(e)); },
   };
   class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
-  const sandbox = { document, localStorage: storage, CustomEvent };
+  const sandbox = { document, localStorage: storage, CustomEvent, URLSearchParams, location: { search } };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../layout.js"), "utf8"), sandbox);
@@ -95,7 +95,7 @@ test("瀏覽器：這台裝置之前記住了 → 一打開（還沒登入）就
 
 test("瀏覽器裡只往全域放 FxLayout", () => {
   const b = browser();
-  assert.deepEqual(Object.keys(b.sandbox).filter((k) => !["document", "localStorage", "CustomEvent", "window"].includes(k)),
+  assert.deepEqual(Object.keys(b.sandbox).filter((k) => !["document", "localStorage", "CustomEvent", "URLSearchParams", "location", "window"].includes(k)),
     ["FxLayout"]);
   assert.deepEqual(Object.keys(b.sandbox.FxLayout).sort(), ["current", "register"]);
 });
@@ -105,4 +105,39 @@ test("index.html：layout.js 在 flags.js 之前載入、有 v2.css", () => {
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(scripts.indexOf("layout.js") >= 0 && scripts.indexOf("layout.js") < scripts.indexOf("flags.js"));
   assert.match(html, /<link rel="stylesheet" href="v2\.css">/);
+});
+
+// ---------- ?layout=v1：緊急退回舊版（開放計畫 V2） ----------
+
+test("forcedOldLayout：只有 layout=v1 才算；其他值、沒有參數、壞掉的字串都不算", () => {
+  assert.equal(l.forcedOldLayout("?layout=v1"), true);
+  assert.equal(l.forcedOldLayout("?a=1&layout=v1"), true);
+  assert.equal(l.forcedOldLayout("?layout=v2"), false, "沒有強制開新版的網址");
+  assert.equal(l.forcedOldLayout("?layout=V1"), false);
+  assert.equal(l.forcedOldLayout(""), false);
+  assert.equal(l.forcedOldLayout(undefined), false);
+});
+
+test("瀏覽器 ?layout=v1：記住新版的裝置也是舊版，並忘掉紀錄", () => {
+  const b = browser({ remembered: true, search: "?layout=v1" });
+  assert.equal(b.sandbox.FxLayout.register({}), "v1");
+  assert.equal(b.storage.getItem(l.STORAGE_KEY), null, "忘掉這台裝置記住的新版");
+});
+
+test("瀏覽器 ?layout=v1：這次登入且 flag 開也維持舊版，而且不重新記住新版", () => {
+  const b = browser({ search: "?layout=v1" });
+  b.sandbox.FxLayout.register({});
+  b.flags(true, true);
+  assert.equal(b.attrs["data-layout"], "v1");
+  assert.equal(b.storage.getItem(l.STORAGE_KEY), null);
+});
+
+test("瀏覽器 ?layout=v1 之後，下次打開（沒有參數）照原本的規則", () => {
+  const first = browser({ remembered: true, search: "?layout=v1" });
+  first.sandbox.FxLayout.register({});
+  // 下一次打開：同一台裝置（紀錄已被忘掉），訪客 → 舊版；登入且 flag 開 → 新版
+  const next = browser({ remembered: first.storage.getItem(l.STORAGE_KEY) === "v2" });
+  assert.equal(next.sandbox.FxLayout.register({}), "v1");
+  next.flags(true, true);
+  assert.equal(next.attrs["data-layout"], "v2");
 });

@@ -20,7 +20,7 @@
 //     這樣做是安全的，因為沒有快取，新舊版本之間沒有資料要搬。
 "use strict";
 
-const SW_VERSION = "2026-11-28.2";
+const SW_VERSION = "2026-12-04.1"; // 通知小圖示改成 badge-96.png（新標誌）
 const DEFAULT_TITLE = "FX Alert 匯率提醒";
 
 /** 推播的 payload → 要顯示的通知；壞掉或空的 payload 也要顯示一則通知 */
@@ -36,7 +36,7 @@ function notificationFrom(data) {
   const options = {
     body: text(msg && msg.body, 200) || "點開查看最新匯率",
     icon: "icons/icon-192.png",
-    badge: "icons/icon-192.png",
+    badge: "icons/badge-96.png", // Android 只用形狀：透明底白色標誌
     data: { url: safeUrl(msg && msg.url) },
   };
   const tag = text(msg && msg.tag, 64);

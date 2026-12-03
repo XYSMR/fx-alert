@@ -16,7 +16,8 @@
   <!-- PWA：可以加入手機主畫面（pwa.js、sw.js；說明見 docs/web-push.md） -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
   <meta name="theme-color" content="#2f5fb3">
   <meta name="apple-mobile-web-app-title" content="FX Alert">
 </head>
@@ -168,7 +169,7 @@
          按鈕在 layout2.js 畫好後才能按（CSP 不允許寫在頁面裡的程式） -->
     <header class="v2-header">
       <div class="v2-brand">
-        <h1 class="v2-brand-name">FX Alert</h1>
+        <h1 class="v2-brand-name"><img class="v2-brand-logo" src="icons/logo.svg" alt="" width="32" height="32">FX Alert</h1>
         <p class="v2-sub v2-brand-sub">兆豐銀行現鈔匯率・出國換匯提醒</p>
       </div>
       <div class="v2-header-right">

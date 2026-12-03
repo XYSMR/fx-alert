@@ -178,7 +178,8 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
 /* ---------- 頁首 ---------- */
 .v2-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.v2-brand-name { margin: 0; font-size: 24px; font-weight: 700; color: var(--text); }
+.v2-brand-name { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 24px; font-weight: 700; color: var(--text); }
+.v2-brand-logo { flex: none; width: 32px; height: 32px; }
 .v2-brand-sub { font-size: 14px; }
 .v2-header-right { display: flex; align-items: center; gap: 16px; }
 .v2-live[data-tone="idle"] { color: var(--muted); }

@@ -426,6 +426,7 @@
     selected: null,
     range: DEFAULT_RANGE,
     expanded: false,
+    sessionKnown: false, // 收到 account.js 的 fx:session 了沒（介紹區要不要顯示）
     returnTo: null, // U01：從其他幣別清單選的幣別（「回到其他幣別」用）
     rendered: false,
     cache: new Map(), // url → 解碼後的資料
@@ -1633,7 +1634,7 @@
     root.replaceChildren(...[
       renderHeader(),
       S.flash ? h("p", { class: "v2-flash", role: "status" }, S.flash) : null,
-      S.me.loggedIn ? null : renderHero(),
+      showHero() ? renderHero() : null,
       S.me.loggedIn ? renderTripsSection() : null,
       S.me.loggedIn ? renderRulesSection() : null,
       renderKpis(),
@@ -1646,9 +1647,20 @@
     drawChart();
   }
 
+  /**
+   * 訪客的介紹區：已登入不顯示；這台裝置有登入紀錄（layout.js 的 data-signed-in）但還沒收到 fx:session 時也先不顯示，
+   * 已登入的人不會先閃過介紹區再換成「我的換匯計畫」。收到 fx:session（沒登入）後就顯示。
+   */
+  function showHero() {
+    if (S.me.loggedIn) return false;
+    const hint = document.documentElement.getAttribute("data-signed-in") === "true";
+    return !hint || S.sessionKnown;
+  }
+
   /** 登入狀態變了（account.js 的 fx:session）：換人時清掉上一個人的旅程，重畫 */
   function onSession(detail) {
     const before = S.me;
+    S.sessionKnown = true;
     S.me = detail && detail.loggedIn ? { ...detail, rules: detail.rules || [] } : { loggedIn: false };
     if (!S.me.loggedIn || before.email !== S.me.email) {
       S.trips = null;

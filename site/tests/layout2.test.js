@@ -521,3 +521,24 @@ test("常用幣別卡：沒有迷你走勢線；窄畫面 2×2，不用左右滑
   const narrow = css.slice(css.indexOf("@media (max-width: 900px)"));
   assert.ok(narrow.slice(0, narrow.indexOf("\n}")).includes(".v2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }"), "900px 以下 2×2");
 });
+
+// ---------- 新版畫好之前的固定內容（LCP，2026-12-04） ----------
+
+test("index.html 的固定頁首、介紹區：文字和 layout2.js 一樣（改文案時兩邊要一起改）", () => {
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const main = html.slice(html.indexOf('<main class="v2" id="v2"'), html.indexOf("</main>", html.indexOf('<main class="v2" id="v2"')));
+  for (const text of [v.HERO.title, v.HERO.text, v.HERO.cta, v.HERO.ctaNote, "FX Alert", "兆豐銀行現鈔匯率・出國換匯提醒"]) {
+    assert.ok(main.includes(text), `index.html 少了「${text}」`);
+  }
+  assert.ok(main.includes('<header class="v2-header">') && main.includes('<section class="v2-hero v2-static-guest"'));
+  assert.ok(!main.includes("onclick") && !main.includes("<script"), "CSP：不寫頁面裡的程式");
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  assert.ok(css.includes('html[data-layout="v2"][data-signed-in="true"] .v2-static-guest { display: none; }'));
+});
+
+test("介紹區：有登入紀錄但還沒收到 fx:session 時先不畫；收到後才決定", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("showHero() ? renderHero() : null"));
+  assert.ok(src.includes("return !hint || S.sessionKnown;"));
+  assert.ok(src.indexOf("S.sessionKnown = true;") < src.indexOf("S.me = detail && detail.loggedIn"));
+});

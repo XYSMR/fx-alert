@@ -162,7 +162,30 @@
 
   <!-- 新版面（Figma v2，new_layout flag）：layout2.js 畫在這裡；<html data-layout="v2"> 時才顯示 -->
   <main class="v2" id="v2" aria-label="FX Alert">
-    <p class="v2-sub">讀取中…</p>
+    <!-- 新版畫好之前先顯示的固定內容（和 layout2.js 的 renderHeader、renderHero 一樣的結構和文字，
+         site/tests/layout2.test.js 檢查）：第一次畫面就有頁首和介紹區，LCP 不用等 data.json。
+         v2-static-guest：這台裝置有登入紀錄（layout.js 標 data-signed-in）時不顯示，已登入的人不會閃過介紹區。
+         按鈕在 layout2.js 畫好後才能按（CSP 不允許寫在頁面裡的程式） -->
+    <header class="v2-header">
+      <div class="v2-brand">
+        <h1 class="v2-brand-name">FX Alert</h1>
+        <p class="v2-sub v2-brand-sub">兆豐銀行現鈔匯率・出國換匯提醒</p>
+      </div>
+      <div class="v2-header-right">
+        <span class="v2-live" data-tone="idle" role="status"><span class="v2-live-full">讀取中…</span><span class="v2-live-short" aria-hidden="true">讀取中…</span></span>
+        <button type="button" class="v2-btn v2-static-guest" aria-label="用 Google 登入"><span class="v2-label-full" aria-hidden="true">用 Google 登入</span><span class="v2-label-short" aria-hidden="true">登入</span></button>
+      </div>
+    </header>
+    <section class="v2-hero v2-static-guest" aria-labelledby="v2-hero-title">
+      <div class="v2-hero-text">
+        <h2 id="v2-hero-title" class="v2-hero-title">出國換外幣，不用每天盯匯率</h2>
+        <p class="v2-hero-desc">輸入出發日和要換的金額，價格是近 30 天較低時、出發前的提醒日，寄 Email 或推播提醒你。</p>
+      </div>
+      <div class="v2-hero-cta">
+        <button type="button" class="v2-btn v2-btn--white">建立換匯計畫</button>
+        <p class="v2-hero-note">免費・用 Google 登入</p>
+      </div>
+    </section>
   </main>
 
   <script src="vendor/chart.umd.min.js"></script>

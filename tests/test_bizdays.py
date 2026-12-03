@@ -2,13 +2,13 @@ import hashlib
 from datetime import date
 
 from fx_alert.bizdays import CALENDAR_PATH, COVERED_FROM, Calendar, load_calendar
-from fx_alert.daily import business_days, read_seed
+from fx_alert.daily import official_close_days, read_seed
 
 CAL = load_calendar()
 
 
 def test_matches_mega_business_days_exactly():
-    mega = business_days(read_seed())
+    mega = official_close_days(read_seed())
     assert set(CAL.between(COVERED_FROM, date(2026, 11, 16))) == mega
     assert len(mega) == 243
 

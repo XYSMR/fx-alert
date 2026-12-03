@@ -392,3 +392,36 @@ test("通知設定和刪除帳號：寫入經過 store.js、推播沿用 FxPush.
   const acctSrc = fs.readFileSync(path.join(__dirname, "..", "account.js"), "utf8");
   assert.ok(acctSrc.includes("await runDeleteAccount(input.value)"), "舊版也改用同一個刪除流程");
 });
+
+// ---------- 小字精簡（2026-12-03 PM 回饋） ----------
+
+test("試算的說明用 PM 指定的文字，不寫手續費（兆豐台幣買現鈔免手續費）", () => {
+  assert.equal(v.DISCLAIMER, "僅供參考，實際依鈔票面額計算");
+  assert.ok(!v.DISCLAIMER.includes("手續費"));
+});
+
+test("換匯計畫附規定的那句；「以兆豐公告為準」移到頁尾", () => {
+  assert.equal(v.TRIP_NOTE, "僅供參考，不保證未來匯率走勢");
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("匯率資料來源：兆豐銀行（以兆豐公告為準）"));
+});
+
+test("通知時段的說明：「時段外不寄，時段開始時再判斷一次」，新版不寫「補寄」", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('"時段外不寄，時段開始時再判斷一次"'));
+  const block = src.slice(src.indexOf("function windowEditor"), src.indexOf("function pushEditor"));
+  assert.ok(!block.includes("補寄"), "時段說明不寫補寄");
+});
+
+test("不支援的幣別只在展開全部幣別後顯示", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("unsupported.length && S.expanded"));
+});
+
+test("推播的對照表只在新版收起來；push.js（舊版也用）維持原樣", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("collapseRelation(box)"));
+  const push = fs.readFileSync(path.join(__dirname, "..", "push.js"), "utf8");
+  assert.ok(push.includes('h("caption", {}, "Email 通知和推播的關係")'), "舊版的表沒有被改");
+  assert.ok(!push.includes("<details") && !push.includes('h("details"'), "push.js 沒有改成收起來");
+});

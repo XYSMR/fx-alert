@@ -36,7 +36,8 @@
     ctaNote: "免費・用 Google 登入",
   });
   const GUEST_CONVERTER_HINT = "登入並設定目標價後，這裡會顯示「等到目標價可以多換多少」。";
-  const DISCLAIMER = "※ 僅供參考。實際金額依銀行鈔票面額與手續費而定。";
+  // PM 2026-12-03：兆豐台幣買現鈔免手續費，不寫「手續費」以免誤導
+  const DISCLAIMER = "僅供參考，實際依鈔票面額計算";
 
   // ---------- 純函式（site/tests/layout2.test.js） ----------
 
@@ -202,7 +203,7 @@
   // ---------- 純函式：登入版（新版面 PR 3a） ----------
 
   const TRIP_STEP_LABELS = ["可以考慮分批換的提醒", "最後換匯提醒", "出發前提醒"];
-  const TRIP_NOTE = "※ 僅供參考，不保證未來匯率走勢。實際匯率以兆豐銀行公告為準。";
+  const TRIP_NOTE = "僅供參考，不保證未來匯率走勢"; // 「實際匯率以兆豐銀行公告為準」移到頁尾
   const ADD_TRIP_TEXT = "輸入出發日和金額，系統依近 30 天價格和距離出發的天數寄提醒";
 
   /** "2027-01-17" → "1/17" */
@@ -751,8 +752,9 @@
             document.getElementById("v2-list").replaceWith(renderList());
           } }, S.expanded ? "收起 ▴" : `看全部 ${total} 種幣別 ▾`))
         : null,
-      unsupported.length
-        ? h("p", { class: "v2-note" }, `※ ${unsupported.map((u) => u.name).join("、")}兆豐只提供即期匯率，不支援`)
+      // 展開「看全部」之後才顯示（收合時不需要知道）
+      unsupported.length && S.expanded
+        ? h("p", { class: "v2-note" }, `${unsupported.map((u) => u.name).join("、")}兆豐只提供即期匯率，不支援`)
         : null);
   }
 
@@ -793,7 +795,7 @@
         // 刪除帳號：紅色只用在危險操作（不是漲跌）；原地展開
         S.me.loggedIn && !S.deleteOpen ? h("button", { type: "button", class: "v2-link v2-link--danger", "aria-controls": "v2-delete",
           onclick: () => { S.deleteOpen = true; redrawFooter(); document.querySelector("#v2-delete input")?.focus(); } }, "刪除我的帳號") : null,
-        h("span", { class: "v2-note" }, "匯率資料來源：兆豐銀行")),
+        h("span", { class: "v2-note" }, "匯率資料來源：兆豐銀行（以兆豐公告為準）")),
       help,
       S.me.loggedIn && S.deleteOpen ? deleteAccountPanel() : null);
   }
@@ -982,7 +984,7 @@
     const key = `trip-${trip.id}`;
     return h("form", { class: "v2-trip-edit", onsubmit: save, "aria-label": "編輯旅程" },
       h("div", { class: "v2-form-grid" }, field("需要的外幣金額", amount), field("名稱", name)),
-      h("p", { class: "v2-note" }, "出發日和幣別不能修改（提醒日期是從出發日算的）；要改請刪除後重新建立。"),
+      h("p", { class: "v2-note" }, "出發日、幣別不能改，要改請刪除後重建"),
       h("div", { class: "v2-actions" },
         h("button", { type: "submit", class: "v2-btn" }, "儲存"),
         h("button", { type: "button", class: "v2-link", onclick: () => { S.tripUi.editing = null; S.tripUi.confirm = null; redrawTrips(); } }, "取消"),
@@ -1465,7 +1467,11 @@
     return h("fieldset", { class: "v2-setting v2-window" },
       h("legend", { class: "v2-field-label" }, "通知時段（台灣時間）"),
       h("div", { class: "v2-actions" }, field("從", start), field("到", end), label, save),
-      h("p", { class: "v2-note" }, "只在這段時間內寄到價通知（不含結束時間）；到價時不在時段內不會寄，時段開始後的第一次檢查會再判斷一次，不會補寄。開始和結束選一樣 = 全天。"),
+      // PM 2026-12-03：只說「時段外不寄、時段開始時再判斷」，避免以為時段外到價就完全不會通知
+      h("p", { class: "v2-note" }, "時段外不寄，時段開始時再判斷一次"),
+      h("details", { class: "v2-more" },
+        h("summary", { class: "v2-link" }, "ⓘ 說明"),
+        h("p", { class: "v2-note" }, "不含結束時間（08:00–22:00 表示 21:59 以前）。開始和結束選一樣 = 全天。")),
       supported ? null : h("p", { class: "v2-note" }, "通知時段即將開放設定，目前是預設的 08:00–22:00。"));
   }
 
@@ -1473,7 +1479,7 @@
     if (!window.FxPush || !window.FxPush.section) return null;
     const lib = ruleLib();
     const email = S.me.email;
-    return window.FxPush.section({
+    const box = window.FxPush.section({
       client: window.FxAccount.client(),
       userId: sessionUserId(),
       emailOn: S.me.profile ? S.me.profile.email_enabled !== false : true,
@@ -1481,6 +1487,27 @@
       say: (text, tone) => settingsSay(text, tone === "error" ? "error" : "ok"),
       isCurrent: () => S.me.loggedIn && S.me.email === email,
     });
+    if (box) collapseRelation(box);
+    return box;
+  }
+
+  /**
+   * 推播區塊裡「Email 通知和推播的關係」對照表：新版收成一行，點開才看（舊版維持原樣，push.js 不動）。
+   * 推播區塊會重畫（開啟、關閉後），所以觀察變化、每次重畫後再收一次。
+   */
+  function collapseRelation(box) {
+    const fold = () => {
+      for (const rel of box.querySelectorAll(".push-relation:not([data-v2-folded])")) {
+        rel.setAttribute("data-v2-folded", "true");
+        const caption = rel.querySelector("caption");
+        if (caption) caption.remove();
+        const details = h("details", { class: "v2-more" }, h("summary", { class: "v2-link" }, "ⓘ Email 和推播的關係"));
+        rel.replaceWith(details);
+        details.append(rel);
+      }
+    };
+    fold();
+    if (typeof MutationObserver !== "undefined") new MutationObserver(fold).observe(box, { childList: true, subtree: true });
   }
 
   const sessionUserId = () => S.me.userId;

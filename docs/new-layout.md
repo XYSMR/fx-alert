@@ -74,6 +74,16 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 `daily/` 由 `build-site` 產生，部署前 `daily_problems()` 檢查欄位（只能有 code、start、dd、v）。
 點常用幣別卡、全部幣別的一列、試算的外幣選單，三者同步（記在 `fx-alert.currency`，和舊版共用）。
 
+## 登入版的資料從哪來（PR 3-0、3a）
+
+- 讀寫都經過 `site/store.js`（`FxStore`，PR 3-0），舊版和新版是同一套查詢。
+- 提醒日期、金額、驗證用 `trips.js` 的純函式（`FxTrips.lib`），和舊版同一份。
+- 登入狀態：`account.js` 發 `fx:session`（登入與否、email、到價提醒、trip_plan）；
+  新版的登出、client、銀行日曆、A10 事件記錄都透過 `FxAccount`。
+- 旅程依出發日排序（最近出發的在前，已出發的放後面）；1 個旅程＋新增卡時旅程卡寬、新增卡 330px，其他一列兩張。
+- 新增、編輯、記錄換匯都在卡片原地展開；刪除也在原地確認，不跳瀏覽器視窗。
+- 試算的「等到你的目標」、走勢圖的目標虛線用這個幣別**啟用中**的到價提醒；虛線是靜態的（拖拉在 Demo 後）。
+
 ## 之後的待辦
 
 - `flag_changes` 表：用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間（Demo 後）

@@ -457,6 +457,26 @@ function recordExperimentEvent(event, flag) {
   return window.FxStore.recordExperimentEvent(client, event, flag);
 }
 
+/**
+ * 新版面（layout2.js）：登入狀態和這個人的提醒有變時通知一聲（只是通知，舊版不需要）。
+ * email 只放進畫面，不寫進 log。
+ */
+function announceSession() {
+  if (typeof document === "undefined" || typeof CustomEvent === "undefined") return;
+  const s = state.session;
+  document.dispatchEvent(new CustomEvent("fx:session", {
+    detail: s
+      ? {
+          loggedIn: true,
+          email: s.user.email ?? "",
+          rules: state.rules,
+          profile: state.profile,
+          tripPlan: window.FxFlags ? window.FxFlags.isOn("trip_plan") === true : true,
+        }
+      : { loggedIn: false },
+  }));
+}
+
 async function refresh() {
   if (!state.session) {
     state = { session: null, profile: null, rules: [], notifications: [] };
@@ -466,6 +486,7 @@ async function refresh() {
     if (window.FxTrips) window.FxTrips.hide();
     renderAccount();
     notify(publicList, false);
+    announceSession();
     return;
   }
   const userId = state.session.user.id;
@@ -504,6 +525,7 @@ async function refresh() {
     recordEvent("exposed", "quick_target");
   }
   notify(personalCurrencies(publicList, state.rules, state.profile), true);
+  announceSession();
   if (window.FxTrips) {
     const tripPlan = window.FxFlags?.isOn("trip_plan") === true;
     await window.FxTrips.show(client, publicList, bankCalendar, tripPlan, recordEvent);
@@ -888,6 +910,20 @@ if (typeof module !== "undefined" && module.exports) {
     isAccountGone, deleteErrorMessage, CONFIRM_TEXT, children,
   };
 } else {
-  // login：新版面（layout2.js）的「用 Google 登入」也用同一個流程
-  window.FxAccount = { start, login: () => (client ? login() : undefined) };
+  // 新版面（layout2.js）用同一套登入、登出、資料存取和 A10 事件記錄
+  window.FxAccount = {
+    start,
+    login: () => (client ? login() : undefined),
+    logout: () => (client && state.session ? logout() : undefined),
+    client: () => (state.session ? client : null),
+    calendar: () => bankCalendar,
+    /** A10 事件：只在還是同一個人登入時記錄（和舊版 recordEvent 一樣） */
+    record: (event, flag) => {
+      const userId = state.session?.user.id;
+      if (!userId) return;
+      void recordExperimentEvent(event, flag);
+    },
+    /** 新版面改了資料後，讓舊版和試算、卡片的個人資料重新讀一次 */
+    refresh: () => (client ? refresh() : undefined),
+  };
 }

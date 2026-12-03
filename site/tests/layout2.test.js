@@ -169,3 +169,86 @@ test("首頁：新版容器在、layout2.js 在 app.js 之前（才收得到 fx:
   assert.ok(html.indexOf('src="layout2.js"') < html.indexOf('src="app.js"'));
   assert.ok(html.indexOf('src="layout.js"') < html.indexOf('src="layout2.js"'));
 });
+
+// ---------- 登入版（新版面 PR 3a） ----------
+
+const tripLib = require("../trips.js");
+const cal = tripLib.makeCalendar(null);
+
+test("monthDay、tripTitle：「1/17」、「釜山之旅・韓元」，沒取名只有幣別", () => {
+  assert.equal(v.monthDay("2027-01-17"), "1/17");
+  assert.equal(v.tripTitle({ name: "釜山之旅" }, "韓元"), "釜山之旅・韓元");
+  assert.equal(v.tripTitle({ name: null }, "韓元"), "韓元");
+});
+
+const TRIP = { id: 1, currency: "KRW", departure: "2027-01-17", amount: "300000.00", name: "釜山之旅",
+  created_at: "2026-11-20T10:00:00+08:00", exchanged: "150000.00" };
+
+test("tripCardModel：設計稿 8:105 的旅程卡（出發日、已換、比例、還剩約多少台幣、下一封提醒）", () => {
+  const m = v.tripCardModel(TRIP, { today: "2026-12-03", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(m.title, "釜山之旅・韓元");
+  assert.equal(m.sub, "1/17 出發・距離出發 45 天");
+  assert.equal(m.exchanged, "150,000");
+  assert.equal(m.amountLine, "/ 300,000 韓元已換");
+  assert.equal(m.pct, 50);
+  assert.equal(m.pctText, "50%");
+  assert.equal(m.remainingLine, "還剩約 3,960 台幣（現價 0.0264）");
+  const sch = tripLib.schedule("2027-01-17", cal);
+  assert.equal(m.next, [
+    `${v.monthDay(sch.nearOn)} 可以考慮分批換的提醒`,
+    `${v.monthDay(sch.finalOn)} 最後換匯提醒`,
+    `${v.monthDay(sch.lastCall)} 出發前提醒`,
+  ].join("・"));
+});
+
+test("tripCardModel：已過的提醒日不列、今天的標「（今天）」；換完或出發後沒有下一封提醒", () => {
+  const sch = tripLib.schedule("2027-01-17", cal);
+  const today = v.tripCardModel(TRIP, { today: sch.finalOn, cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.ok(today.next.startsWith(`${v.monthDay(sch.finalOn)}（今天） 最後換匯提醒`));
+  assert.ok(!today.next.includes("分批"));
+  const done = v.tripCardModel({ ...TRIP, exchanged: "300000.00" }, { today: "2026-12-03", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(done.next, null);
+  assert.equal(done.remainingLine, "已經換完");
+  const gone = v.tripCardModel(TRIP, { today: "2027-01-20", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(gone.sub, "1/17 出發・已出發");
+  assert.equal(gone.next, null);
+});
+
+test("tripCardModel：沒有現價時改說還剩多少外幣", () => {
+  const m = v.tripCardModel(TRIP, { today: "2026-12-03", cal, currency: { name: "韓元", rate: null }, lib: tripLib });
+  assert.equal(m.remainingLine, "還剩 150,000 韓元");
+});
+
+test("targetOf：只算啟用中的提醒", () => {
+  const rules = [{ currency: "JPY", target: "0.2050", enabled: true }, { currency: "USD", target: "30", enabled: false }];
+  assert.equal(v.targetOf(rules, "JPY"), 0.205);
+  assert.equal(v.targetOf(rules, "USD"), null);
+  assert.equal(v.targetOf(rules, "EUR"), null);
+  assert.equal(v.targetOf(undefined, "JPY"), null);
+});
+
+test("targetLine：設計稿的數字；現價已在目標以下時只說事實；沒有目標或金額時不顯示", () => {
+  assert.equal(v.targetLine(10000, "0.2090", 0.205, "日圓"), "等到你的目標 0.2050：約 48,780 日圓（多約 933 日圓）");
+  assert.equal(v.targetLine(10000, "0.2084", 0.21, "日圓"), "你的目標 0.2100：約 47,619 日圓（現價已在目標以下）");
+  assert.equal(v.targetLine(10000, "0.2084", null, "日圓"), null);
+  assert.equal(v.targetLine(null, "0.2084", 0.205, "日圓"), null);
+  assert.equal(v.formatTarget(30, "33.2900"), "30.0000");
+});
+
+test("登入版的文字沒有不該用的字，旅程區塊附上「僅供參考，不保證未來匯率走勢」", () => {
+  for (const text of [v.TRIP_NOTE, v.ADD_TRIP_TEXT, ...v.TRIP_STEP_LABELS,
+    v.targetLine(10000, "0.2090", 0.205, "日圓"), v.targetLine(10000, "0.2084", 0.21, "日圓")]) {
+    for (const w of FORBIDDEN) assert.ok(!text.includes(w), `${text} 出現「${w}」`);
+  }
+  assert.ok(v.TRIP_NOTE.includes("僅供參考，不保證未來匯率走勢"));
+});
+
+test("旅程的讀寫都經過 store.js，提醒日期和驗證用 trips.js 的同一份 lib；刪除不跳瀏覽器視窗", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!/\.from\(/.test(src), "不自己送查詢");
+  for (const f of ["loadTrips", "createTrip", "addExchange", "deleteExchange", "updateTrip", "deleteTrip"]) {
+    assert.ok(src.includes(`FxStore.${f}(`), f);
+  }
+  assert.ok(!/\b(confirm|alert)\(/.test(src), "刪除在原地確認");
+  assert.ok(src.includes('record("trip_created", "trip_plan")'), "A10：建立旅程成功時記錄");
+});

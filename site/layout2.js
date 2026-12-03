@@ -164,6 +164,100 @@
     return byPopularity(currencies)[0]?.code ?? null;
   }
 
+  // ---------- 純函式：登入版（新版面 PR 3a） ----------
+
+  const TRIP_STEP_LABELS = ["可以考慮分批換的提醒", "最後換匯提醒", "出發前提醒"];
+  const TRIP_NOTE = "※ 僅供參考，不保證未來匯率走勢。實際匯率以兆豐銀行公告為準。";
+  const ADD_TRIP_TEXT = "輸入出發日和金額，系統依近 30 天價格和距離出發的天數寄提醒";
+
+  /** "2027-01-17" → "1/17" */
+  function monthDay(iso) {
+    const [, m, d] = String(iso).split("-").map(Number);
+    return `${m}/${d}`;
+  }
+
+  /** 旅程卡標題：「釜山之旅・韓元」；沒取名就只有幣別名稱 */
+  function tripTitle(trip, curName) {
+    return trip.name ? `${trip.name}・${curName}` : curName;
+  }
+
+  /**
+   * 旅程卡要顯示的內容（數字都從 trips.js 的同一套函式算，lib = FxTrips.lib）。
+   *   sub：「1/17 出發・距離出發 45 天」
+   *   next：還沒到的固定提醒日「12/11 可以考慮分批換的提醒・12/23 最後換匯提醒」
+   */
+  function tripCardModel(trip, { today, cal, currency, lib }) {
+    const curName = currency ? currency.name : trip.currency;
+    const p = lib.progress(trip);
+    const departed = trip.departure <= today;
+    const days = lib.daysBetween(today, trip.departure);
+    const sub = departed
+      ? `${monthDay(trip.departure)} 出發・已出發`
+      : `${monthDay(trip.departure)} 出發・距離出發 ${days} 天`;
+    const rate = currency ? currency.rate : null;
+    let remainingLine;
+    if (p.done) remainingLine = "已經換完";
+    else {
+      const twd = lib.estimateTwd(p.remaining, rate);
+      remainingLine = twd
+        ? `還剩約 ${twd} 台幣（現價 ${rate}）`
+        : `還剩 ${lib.formatAmount(p.remaining)} ${curName}`;
+    }
+    let next = null;
+    if (!departed && !p.done) {
+      const createdOn = String(trip.created_at ?? today).slice(0, 10);
+      const steps = lib.milestones(lib.schedule(trip.departure, cal), today, createdOn)
+        .map((m, i) => ({ ...m, label: TRIP_STEP_LABELS[i] }))
+        .filter((m) => m.state === "next" || m.state === "today");
+      next = steps.length
+        ? steps.map((m) => `${monthDay(m.date)}${m.state === "today" ? "（今天）" : ""} ${m.label}`).join("・")
+        : "固定的提醒日都已經過了";
+    }
+    return {
+      title: tripTitle(trip, curName),
+      sub,
+      exchanged: lib.formatAmount(p.exchanged),
+      amountLine: `/ ${lib.formatAmount(p.amount)} ${curName}已換`,
+      pct: p.pct,
+      pctText: `${Number.isInteger(p.pct) ? p.pct : p.pct.toFixed(1)}%`,
+      remainingLine,
+      next,
+      departed,
+      done: p.done,
+    };
+  }
+
+  /** 這個幣別的到價提醒目標（只算啟用中的）；沒有回傳 null */
+  function targetOf(rules, code) {
+    const r = (rules || []).find((x) => x.currency === code && x.enabled !== false);
+    if (!r || r.target === null || r.target === undefined) return null;
+    const n = Number(r.target);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  /** 目標價顯示的位數和現價一樣（現價 0.2084 → 目標 0.2050） */
+  function formatTarget(target, rate) {
+    const decimals = String(rate ?? "").split(".")[1]?.length ?? 4;
+    return Number(target).toFixed(Math.max(decimals, 4));
+  }
+
+  /**
+   * 試算的目標價一行（只描述金額，用語中性）：
+   *   目標比現價低：「等到你的目標 0.2050：約 48,780 日圓（多約 933 日圓）」
+   *   現價已經在目標以下：「你的目標 0.2100：約 47,619 日圓（現價已在目標以下）」
+   */
+  function targetLine(twd, rate, target, name) {
+    if (target === null || twd === null || !(Number(rate) > 0)) return null;
+    const fmt = new Intl.NumberFormat("zh-TW");
+    const t = formatTarget(target, rate);
+    const atTarget = Math.round(twd / target);
+    const now = Math.round(twd / Number(rate));
+    if (target < Number(rate)) {
+      return `等到你的目標 ${t}：約 ${fmt.format(atTarget)} ${name}（多約 ${fmt.format(atTarget - now)} ${name}）`;
+    }
+    return `你的目標 ${t}：約 ${fmt.format(atTarget)} ${name}（現價已在目標以下）`;
+  }
+
   // ---------- 瀏覽器 ----------
 
   const S = {
@@ -176,6 +270,11 @@
     expanded: false,
     rendered: false,
     cache: new Map(), // url → 解碼後的資料
+    me: { loggedIn: false }, // fx:session（account.js）：登入狀態、email、到價提醒、trip_plan
+    trips: null, // { trips, exchanges, notices }；null = 還沒讀
+    tripsError: null,
+    tripUi: { adding: false, editing: null, recording: null, confirm: null, records: new Set() },
+    tripStatus: null, // { text, tone }
     chart: null,
     drawToken: 0,
   };
@@ -229,9 +328,14 @@
         h("p", { class: "v2-sub v2-brand-sub" }, "兆豐銀行現鈔匯率・出國換匯提醒")),
       h("div", { class: "v2-header-right" },
         live,
-        S.data && S.data.auth !== false
-          ? h("button", { type: "button", class: "v2-btn", onclick: login }, "用 Google 登入")
-          : null));
+        S.me.loggedIn
+          ? h("span", { class: "v2-who", title: S.me.email }, S.me.email)
+          : null,
+        S.me.loggedIn
+          ? h("button", { type: "button", class: "v2-link", onclick: () => window.FxAccount?.logout() }, "登出")
+          : S.data && S.data.auth !== false
+            ? h("button", { type: "button", class: "v2-btn", onclick: login }, "用 Google 登入")
+            : null));
   }
 
   function renderHero() {
@@ -330,7 +434,12 @@
     const muted = cssVar("--muted");
     const border = cssVar("--border");
     const values = points.map((p) => p.v);
-    const y = values.length ? app.yRange(values, null, values[values.length - 1]) : { min: 0, max: 1 };
+    // 登入後畫自己的目標價（靜態虛線；拖拉調整在 Demo 之後）
+    const target = S.me.loggedIn ? targetOf(S.me.rules, c.code) : null;
+    const y = values.length ? app.yRange(values, target, values[values.length - 1]) : { min: 0, max: 1 };
+    canvas.setAttribute("aria-label", target === null
+      ? `${c.name}走勢圖`
+      : `${c.name}走勢圖，虛線是你的目標 ${formatTarget(target, c.rate)}`);
     const ctx = canvas.getContext("2d");
     const fill = ctx.createLinearGradient(0, 0, 0, canvas.clientHeight || 230);
     fill.addColorStop(0, cssVar("--blue-bg"));
@@ -338,6 +447,7 @@
     if (S.chart) S.chart.destroy();
     S.chart = new window.Chart(canvas, {
       type: "line",
+      plugins: target === null ? [] : [targetLinePlugin(target, `你的目標 ${formatTarget(target, c.rate)}`)],
       data: {
         datasets: [{
           data: points.map((p) => ({ x: p.t, y: p.v })),
@@ -431,7 +541,8 @@
         h("div", { class: "v2-conv-row" },
           select,
           h("output", { class: "v2-amount", id: "v2-conv-out", for: "v2-twd v2-currency", "aria-live": "polite" }, ""))),
-      h("p", { class: "v2-conv-hint" }, GUEST_CONVERTER_HINT),
+      h("p", { class: S.me.loggedIn ? "v2-conv-target" : "v2-conv-hint", id: "v2-conv-target",
+        hidden: S.me.loggedIn ? true : null }, S.me.loggedIn ? "" : GUEST_CONVERTER_HINT),
       h("p", { class: "v2-note" }, DISCLAIMER));
   }
 
@@ -440,9 +551,17 @@
     const out = document.getElementById("v2-conv-out");
     const rate = document.getElementById("v2-conv-rate");
     if (!input || !out) return;
-    const m = converterModel(app.parseAmount(input.value), byCode(S.selected));
+    const c = byCode(S.selected);
+    const twd = app.parseAmount(input.value);
+    const m = converterModel(twd, c);
     out.textContent = m.error ? "—" : m.amount;
     rate.textContent = m.error ? m.error : m.rateLine;
+    const line = document.getElementById("v2-conv-target");
+    if (line && S.me.loggedIn) {
+      const text = c && !m.error ? targetLine(twd, c.rate, targetOf(S.me.rules, c.code), c.name) : null;
+      line.textContent = text ?? "";
+      line.hidden = !text;
+    }
   }
 
   // ----- 全部幣別 -----
@@ -458,7 +577,8 @@
         h("span", { class: "v2-row-rate" }, c.rate),
         h("span", { class: "v2-row-change" }, app.formatChange(c.change_pct))),
         h("span", { class: "v2-row-action" },
-          h("button", { type: "button", class: "v2-link", onclick: login }, "設定提醒"))));
+          // 登入後的「設定提醒」在新版面 PR 3b（原地新增到價提醒）
+          S.me.loggedIn ? null : h("button", { type: "button", class: "v2-link", onclick: login }, "設定提醒"))));
     const total = currencies().length;
     const unsupported = Array.isArray(S.data.unsupported) ? S.data.unsupported : [];
     return h("section", { class: "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
@@ -499,6 +619,310 @@
       help);
   }
 
+  // ----- 走勢圖的目標虛線（Chart.js plugin；顏色從 CSS 變數讀） -----
+
+  function targetLinePlugin(target, label) {
+    return {
+      id: "v2Target",
+      afterDatasetsDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        const y = scales.y.getPixelForValue(target);
+        if (!(y >= chartArea.top && y <= chartArea.bottom)) return;
+        const orange = cssVar("--orange");
+        ctx.save();
+        ctx.strokeStyle = orange;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(chartArea.left, y);
+        ctx.lineTo(chartArea.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = `700 12px ${getComputedStyle(document.body).fontFamily}`;
+        const w = ctx.measureText(label).width + 16;
+        const x = chartArea.left + 8;
+        const top = y - 26 < chartArea.top ? y + 6 : y - 26;
+        ctx.fillStyle = cssVar("--orange-bg");
+        ctx.beginPath();
+        ctx.roundRect(x, top, w, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = orange;
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, x + 8, top + 10);
+        ctx.restore();
+      },
+    };
+  }
+
+  // ----- 我的換匯計畫（登入版，新版面 PR 3a） -----
+  // 讀寫都經過 store.js（和舊版同一套）；提醒日期、金額、驗證用 trips.js 的 lib（同一份純函式）。
+  // 新增、編輯、記錄換匯都在原地展開（決定 7）；刪除也在原地確認，不跳瀏覽器視窗。
+
+  const tripLib = () => (window.FxTrips && window.FxTrips.lib) || null;
+  const tripCal = () => {
+    const lib = tripLib();
+    return lib.makeCalendar(window.FxAccount?.calendar ? window.FxAccount.calendar() : null);
+  };
+
+  async function loadTripsData(message = null, tone = "ok") {
+    const client = window.FxAccount?.client ? window.FxAccount.client() : null;
+    if (!client || !window.FxStore || !tripLib()) return;
+    const email = S.me.email;
+    try {
+      const data = await window.FxStore.loadTrips(client);
+      if (S.me.email !== email) return; // 讀到一半換人了
+      S.trips = data;
+      S.tripsError = null;
+    } catch (err) {
+      if (S.me.email !== email) return;
+      S.trips = { trips: [], exchanges: [], notices: [] };
+      S.tripsError = tripLib().tablesMissing(err) ? "missing" : "error";
+    }
+    if (message) S.tripStatus = { text: message, tone };
+    redrawTrips();
+  }
+
+  function redrawTrips() {
+    const old = document.getElementById("v2-trips");
+    if (old) old.replaceWith(renderTripsSection());
+  }
+
+  function tripSay(text, tone = "error") {
+    S.tripStatus = { text, tone };
+    const box = document.getElementById("v2-trips-status");
+    if (box) {
+      box.textContent = text;
+      box.setAttribute("data-tone", tone);
+      box.hidden = false;
+    }
+  }
+
+  /** 寫入一筆：成功就重新讀旅程並顯示訊息，失敗顯示原因（tripErrorMessage，和舊版一樣） */
+  async function tripWrite(run, okText, after = () => {}) {
+    const client = window.FxAccount?.client ? window.FxAccount.client() : null;
+    if (!client) return tripSay("登入已失效，請重新登入");
+    const { error } = await run(client);
+    if (error) return tripSay(tripLib().tripErrorMessage(error));
+    after();
+    await loadTripsData(okText, "ok");
+  }
+
+  function field(label, input) {
+    return h("label", { class: "v2-field" }, h("span", { class: "v2-field-label" }, label), input);
+  }
+
+  function currencyOptions() {
+    const popular = byPopularity(currencies());
+    return popular.map((c) => h("option", { value: c.code }, `${c.name} ${c.code}`));
+  }
+
+  function addTripCard(today) {
+    const lib = tripLib();
+    if (!S.tripUi.adding) {
+      return h("button", { type: "button", class: "v2-trip-add", onclick: () => {
+        S.tripUi.adding = true;
+        redrawTrips();
+        document.getElementById("v2-trip-currency")?.focus();
+      } },
+      h("span", { class: "v2-trip-add-plus", "aria-hidden": "true" }, "＋"),
+      h("span", { class: "v2-trip-add-title" }, "新增旅程"),
+      h("span", { class: "v2-trip-add-text" }, ADD_TRIP_TEXT));
+    }
+    const select = h("select", { id: "v2-trip-currency", class: "v2-input" }, ...currencyOptions());
+    select.value = S.selected && byCode(S.selected) ? S.selected : select.value;
+    const dep = h("input", { type: "date", class: "v2-input", min: lib.addDays(today, 1), max: lib.addDays(today, 365) }); // 不用 required：錯誤統一顯示在區塊的訊息列
+    const amount = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input", placeholder: "例如 50000" });
+    const name = h("input", { type: "text", autocomplete: "off", maxlength: "30", class: "v2-input", placeholder: "例如 釜山之旅" });
+    const preview = h("div", { class: "v2-note v2-trip-preview", "aria-live": "polite" });
+    dep.addEventListener("change", () => {
+      const d = lib.validateDeparture(dep.value, today);
+      if (d.error) return preview.replaceChildren();
+      const [title, ...rest] = lib.previewLines(lib.schedule(d.value, tripCal()), today);
+      const note = rest.pop();
+      preview.replaceChildren(h("p", {}, title), h("ul", {}, ...rest.map((l) => h("li", {}, l))), h("p", {}, note));
+    });
+    let saving = false;
+    const submit = async (event) => {
+      event.preventDefault();
+      if (saving) return;
+      const d = lib.validateDeparture(dep.value, today);
+      if (d.error) return tripSay(d.error);
+      const a = lib.validateAmount(amount.value, "外幣金額");
+      if (a.error) return tripSay(a.error);
+      const n = lib.validateName(name.value);
+      if (n.error) return tripSay(n.error);
+      saving = true;
+      try {
+        const currency = select.value;
+        await tripWrite(
+          (client) => window.FxStore.createTrip(client, { currency, departure: d.value, amount: a.value, name: n.value }),
+          `已建立${n.value ?? byCode(currency)?.name ?? currency}的旅程`,
+          () => {
+            window.FxAccount?.record("trip_created", "trip_plan"); // A10：和舊版一樣只在成功時記錄
+            S.tripUi.adding = false;
+          });
+      } finally {
+        saving = false;
+      }
+    };
+    return h("form", { class: "v2-card v2-trip v2-trip-form", id: "v2-trip-add-form", onsubmit: submit, "aria-label": "新增旅程" },
+      h("h3", { class: "v2-trip-title" }, "新增旅程"),
+      h("div", { class: "v2-form-grid" },
+        field("幣別", select), field("出發日", dep), field("需要的外幣金額", amount), field("名稱（可不填）", name)),
+      preview,
+      h("div", { class: "v2-actions" },
+        h("button", { type: "submit", class: "v2-btn" }, "建立"),
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.tripUi.adding = false; redrawTrips(); } }, "取消")));
+  }
+
+  function confirmBox(key, text, okLabel, run) {
+    if (S.tripUi.confirm !== key) return null;
+    return h("div", { class: "v2-confirm", role: "alert" },
+      h("p", {}, text),
+      h("div", { class: "v2-actions" },
+        h("button", { type: "button", class: "v2-btn v2-btn--danger", onclick: run }, okLabel),
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.tripUi.confirm = null; redrawTrips(); } }, "取消")));
+  }
+
+  function tripEditForm(trip) {
+    const lib = tripLib();
+    const amount = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input",
+      value: lib.formatAmount(lib.amountOf(trip.amount)) });
+    const name = h("input", { type: "text", autocomplete: "off", maxlength: "30", class: "v2-input", value: trip.name ?? "" });
+    const save = async (event) => {
+      event.preventDefault();
+      const a = lib.validateAmount(amount.value, "外幣金額");
+      if (a.error) return tripSay(a.error);
+      const n = lib.validateName(name.value);
+      if (n.error) return tripSay(n.error);
+      await tripWrite((client) => window.FxStore.updateTrip(client, trip.id, { amount: a.value, name: n.value }),
+        "已更新旅程", () => { S.tripUi.editing = null; });
+    };
+    const key = `trip-${trip.id}`;
+    return h("form", { class: "v2-trip-edit", onsubmit: save, "aria-label": "編輯旅程" },
+      h("div", { class: "v2-form-grid" }, field("需要的外幣金額", amount), field("名稱", name)),
+      h("p", { class: "v2-note" }, "出發日和幣別不能修改（提醒日期是從出發日算的）；要改請刪除後重新建立。"),
+      h("div", { class: "v2-actions" },
+        h("button", { type: "submit", class: "v2-btn" }, "儲存"),
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.tripUi.editing = null; S.tripUi.confirm = null; redrawTrips(); } }, "取消"),
+        h("button", { type: "button", class: "v2-link v2-link--danger", onclick: () => { S.tripUi.confirm = key; redrawTrips(); } }, "刪除這趟旅程")),
+      confirmBox(key, "確定要刪除這趟旅程嗎？換匯紀錄和提醒紀錄會一起刪除。", "確定刪除",
+        () => tripWrite((client) => window.FxStore.deleteTrip(client, trip.id), "已刪除旅程",
+          () => { S.tripUi.editing = null; S.tripUi.confirm = null; })));
+  }
+
+  function exchangeForm(trip, today) {
+    const lib = tripLib();
+    const amount = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input" });
+    const rate = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input", placeholder: "可不填" });
+    const on = h("input", { type: "date", class: "v2-input", value: today, max: today });
+    const curName = byCode(trip.currency)?.name ?? trip.currency;
+    const submit = async (event) => {
+      event.preventDefault();
+      const a = lib.validateAmount(amount.value, "換了多少");
+      if (a.error) return tripSay(a.error);
+      const r = lib.validateRate(rate.value);
+      if (r.error) return tripSay(r.error);
+      await tripWrite(
+        (client) => window.FxStore.addExchange(client, { tripId: trip.id, amount: a.value, rate: r.value, exchangedOn: on.value || today }),
+        `已記錄換了 ${lib.formatAmount(a.cents)} ${curName}`, () => { S.tripUi.recording = null; });
+    };
+    return h("form", { class: "v2-trip-exchange", onsubmit: submit, "aria-label": "記錄一筆換匯" },
+      h("div", { class: "v2-form-grid" }, field(`這次換了多少${curName}`, amount), field("匯率", rate), field("日期", on)),
+      h("div", { class: "v2-actions" },
+        h("button", { type: "submit", class: "v2-btn" }, "記錄"),
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.tripUi.recording = null; redrawTrips(); } }, "取消")));
+  }
+
+  function exchangeRecords(trip, readonly) {
+    const lib = tripLib();
+    const rows = S.trips.exchanges.filter((x) => x.trip_id === trip.id);
+    if (!rows.length) return null;
+    const details = h("details", { class: "v2-trip-records", open: S.tripUi.records.has(trip.id) ? true : null },
+      h("summary", { class: "v2-link" }, `換匯紀錄（${rows.length} 筆）`),
+      h("ul", { class: "v2-records" }, ...rows.map((x) => {
+        const key = `x-${x.id}`;
+        return h("li", {},
+          h("span", {}, monthDay(x.exchanged_on)),
+          h("span", {}, lib.formatAmount(lib.amountOf(x.amount))),
+          h("span", { class: "v2-note" }, x.rate === null ? "—" : String(x.rate)),
+          readonly ? null : h("button", { type: "button", class: "v2-link v2-link--danger",
+            "aria-label": `刪除 ${x.exchanged_on} 的換匯紀錄`,
+            onclick: () => { S.tripUi.confirm = key; redrawTrips(); } }, "刪除"),
+          confirmBox(key, `刪除 ${x.exchanged_on} 換的 ${lib.formatAmount(lib.amountOf(x.amount))}？`, "確定刪除",
+            () => tripWrite((client) => window.FxStore.deleteExchange(client, x.id), "已刪除換匯紀錄",
+              () => { S.tripUi.confirm = null; })));
+      })));
+    details.addEventListener("toggle", () => {
+      if (details.open) S.tripUi.records.add(trip.id);
+      else S.tripUi.records.delete(trip.id);
+    });
+    return details;
+  }
+
+  function tripCard(trip, today, readonly) {
+    const lib = tripLib();
+    const m = tripCardModel(trip, { today, cal: tripCal(), currency: byCode(trip.currency), lib });
+    const editing = S.tripUi.editing === trip.id && !readonly;
+    const recording = S.tripUi.recording === trip.id && !readonly && !m.departed;
+    return h("article", { class: "v2-card v2-trip", "data-trip": String(trip.id), "aria-labelledby": `v2-trip-${trip.id}` },
+      h("div", { class: "v2-trip-head" },
+        h("div", {},
+          h("h3", { class: "v2-trip-title", id: `v2-trip-${trip.id}` }, m.title),
+          h("p", { class: "v2-sub" }, m.sub)),
+        readonly || editing ? null : h("button", { type: "button", class: "v2-link",
+          "aria-label": `編輯 ${m.title}`, onclick: () => { S.tripUi.editing = trip.id; S.tripUi.confirm = null; redrawTrips(); } }, "編輯")),
+      editing ? tripEditForm(trip) : null,
+      h("p", { class: "v2-trip-amount" }, h("span", { class: "v2-trip-big" }, m.exchanged), " ", h("span", { class: "v2-sub" }, m.amountLine)),
+      h("div", { class: "v2-progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100",
+        "aria-valuenow": String(m.pct), "aria-label": "已換的比例" },
+      h("div", { class: "v2-progress-bar", style: `width: ${m.pct}%` })),
+      h("div", { class: "v2-trip-meta" }, h("span", { class: "v2-trip-pct" }, m.pctText), h("span", { class: "v2-sub" }, m.remainingLine)),
+      m.next ? h("div", { class: "v2-trip-next" }, h("p", { class: "v2-trip-next-label" }, "下一封提醒"), h("p", {}, m.next)) : null,
+      recording ? exchangeForm(trip, today) : null,
+      readonly || m.departed || recording || m.done ? null : h("div", { class: "v2-actions" },
+        h("button", { type: "button", class: "v2-btn", onclick: () => { S.tripUi.recording = trip.id; redrawTrips(); } }, "記錄一筆換匯")),
+      exchangeRecords(trip, readonly));
+  }
+
+  function renderTripsSection() {
+    const lib = tripLib();
+    const head = (action) => h("div", { class: "v2-section-head" },
+      h("h2", { class: "v2-section-title", id: "v2-trips-title" }, "我的換匯計畫"), action);
+    const status = h("p", { class: "v2-status", id: "v2-trips-status", role: "status", "aria-live": "polite",
+      "data-tone": S.tripStatus?.tone ?? "ok", hidden: S.tripStatus ? null : true }, S.tripStatus?.text ?? "");
+    if (!lib || S.trips === null) {
+      return h("section", { class: "v2-trips", id: "v2-trips", "aria-labelledby": "v2-trips-title" },
+        head(null), h("p", { class: "v2-sub" }, "讀取中…"));
+    }
+    if (S.tripsError === "missing") {
+      return h("section", { class: "v2-trips", id: "v2-trips", hidden: true });
+    }
+    const today = lib.taipeiToday();
+    const trips = lib.sortTrips(S.trips.trips, today); // 還沒出發的依出發日（最近的在前），已出發的放後面
+    const mode = lib.tripMode(S.me.tripPlan !== false, trips.length);
+    if (mode === "hidden") return h("section", { class: "v2-trips", id: "v2-trips", hidden: true });
+    const readonly = mode === "readonly";
+    const full = lib.upcomingCount(S.trips.trips, today) >= lib.MAX_TRIPS;
+    const openAdd = () => {
+      S.tripUi.adding = true;
+      redrawTrips();
+      document.getElementById("v2-trip-currency")?.focus();
+    };
+    return h("section", { class: "v2-trips", id: "v2-trips", "aria-labelledby": "v2-trips-title" },
+      head(readonly || full || S.tripUi.adding ? null : h("button", { type: "button", class: "v2-link", onclick: openAdd }, "＋ 新增旅程")),
+      readonly ? h("p", { class: "v2-note", role: "status" }, lib.PAUSED_TEXT) : null,
+      S.tripsError === "error" ? h("p", { class: "v2-status", "data-tone": "error" }, "讀不到你的旅程，請重新整理頁面") : null,
+      status,
+      // 設計稿：1 個旅程＋新增卡 → 旅程卡寬、新增卡 330px；其他情況一列兩張一樣寬
+      h("div", { class: trips.length === 1 && !readonly && !full && !S.tripUi.adding ? "v2-trip-grid v2-trip-grid--one" : "v2-trip-grid" },
+        ...trips.map((t) => tripCard(t, today, readonly)),
+        readonly ? null : full
+          ? h("p", { class: "v2-trip-full v2-note" }, `最多 ${lib.MAX_TRIPS} 個旅程（出發後或刪除一趟才能再新增）`)
+          : addTripCard(today)),
+      h("p", { class: "v2-note" }, TRIP_NOTE));
+  }
+
   // ----- 組合、切換幣別 -----
 
   function render() {
@@ -509,16 +933,31 @@
       try { saved = localStorage.getItem(CURRENCY_KEY); } catch { saved = null; }
       S.selected = initialCode(currencies(), location.hash, saved);
     }
-    root.replaceChildren(
+    root.replaceChildren(...[
       renderHeader(),
-      renderHero(),
+      S.me.loggedIn ? null : renderHero(),
+      S.me.loggedIn ? renderTripsSection() : null,
       renderKpis(),
       h("div", { class: "v2-grid" }, renderChartCard(), renderConverter()),
       renderList(),
-      renderFooter());
+      renderFooter()].filter((x) => x !== null));
     S.rendered = true;
     updateConverter();
     drawChart();
+  }
+
+  /** 登入狀態變了（account.js 的 fx:session）：換人時清掉上一個人的旅程，重畫 */
+  function onSession(detail) {
+    const before = S.me;
+    S.me = detail && detail.loggedIn ? { ...detail, rules: detail.rules || [] } : { loggedIn: false };
+    if (!S.me.loggedIn || before.email !== S.me.email) {
+      S.trips = null;
+      S.tripsError = null;
+      S.tripStatus = null;
+      S.tripUi = { adding: false, editing: null, recording: null, confirm: null, records: new Set() };
+    }
+    if (document.documentElement.getAttribute("data-layout") === "v2" && S.data) render();
+    if (S.me.loggedIn && S.trips === null) loadTripsData();
   }
 
   /** 選幣別：同步常用幣別卡、全部幣別、試算選單，重畫走勢和試算 */
@@ -552,6 +991,7 @@
     RANGES, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, converterModel, kpiCodes, listRows, initialCode,
+    TRIP_STEP_LABELS, TRIP_NOTE, ADD_TRIP_TEXT, monthDay, tripTitle, tripCardModel, targetOf, formatTarget, targetLine,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
@@ -573,6 +1013,7 @@
       }
     });
     document.addEventListener("fx:layout", onLayout);
+    document.addEventListener("fx:session", (e) => onSession(e.detail));
     if (window.FxLayout) window.FxLayout.register({ render });
   }
 })();

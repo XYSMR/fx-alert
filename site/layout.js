@@ -97,7 +97,9 @@
   function start(win) {
     const forced = forcedOldLayout(win.location && win.location.search);
     if (forced) writeRemembered(win.localStorage, false); // ?layout=v1：忘掉這台裝置記住的新版
-    const state = { loggedIn: false, flagOn: false, publicOn: readPublic(win.localStorage) };
+    // V1：部署時標在 index.html 的公開開關（第一次造訪也能在 <head> 就決定），或這台裝置上次讀到的
+    const marked = win.document.documentElement.getAttribute("data-layout-public") === V2;
+    const state = { loggedIn: false, flagOn: false, publicOn: marked || readPublic(win.localStorage) };
     const decide = () => decideLayout({ ...state, remembered: readRemembered(win.localStorage) });
     wanted = forced ? V1 : decide();
     waiting = wanted === V2;

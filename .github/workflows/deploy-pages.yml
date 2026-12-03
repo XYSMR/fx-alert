@@ -85,6 +85,25 @@ jobs:
             site/layout.js site/layout2.js site/v2.css site/flags _site/
           find _site -type f | sort
 
+      # V1：新版面對所有人開啟時，在 index.html 的 <html> 標上 data-layout-public="v2"，
+      # 第一次造訪的訪客在 <head> 就決定用新版（不用等 data.json，不會先閃舊版、沒有版面位移）。
+      # 關掉 new_layout（kill switch）後下一次部署就不會標記；所以關掉後要手動 Run 這個 workflow（docs/new-layout.md）
+      - name: Mark new layout for first-time visitors
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          data = json.loads(pathlib.Path("_site/data.json").read_text(encoding="utf-8"))
+          on = (data.get("public_flags") or {}).get("new_layout") is True
+          page = pathlib.Path("_site/index.html")
+          html = page.read_text(encoding="utf-8")
+          old = '<html lang="zh-Hant-TW">'
+          if old not in html:
+              sys.exit("::error::index.html 找不到 <html lang=\"zh-Hant-TW\">，無法標記版面")
+          if on:
+              page.write_text(html.replace(old, '<html lang="zh-Hant-TW" data-layout-public="v2">', 1), encoding="utf-8")
+          print("訪客預設：" + ("新版（已標記 index.html）" if on else "舊版（不標記）"))
+          PY
+
       # 登入功能開關（GitHub → Settings → Variables，不是 Secrets：這些值本來就公開）
       #   AUTH_ENABLED 不是 true → config.js 只有 {"authEnabled": false}，不含任何 Supabase 設定
       - name: Generate config.js

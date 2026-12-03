@@ -513,3 +513,11 @@ test("A01：按鈕、區間切換、試算欄位、清單連結的可點高度�
     ".v2-amount { min-height: 44px"]) assert.ok(css.includes(rule), rule);
   assert.match(css, /\.v2-row-action \.v2-link,\s*\.v2-list-more \.v2-link,\s*\.v2-back \.v2-link \{[^}]*min-height: 44px/);
 });
+
+test("按鈕念出來的名稱包含畫面上的字：卡片、清單的列不用自訂 aria-label，補充說明放看不到的文字", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!src.includes("顯示走勢和試算`"), "不再用自訂 aria-label 寫「顯示走勢和試算」");
+  assert.equal((src.match(/h\("span", \{ class: "visually-hidden" \}, "。顯示走勢和試算"\)/g) || []).length, 2);
+  assert.ok(!src.includes('"aria-label": "近 30 天變動讀取中"'), "漲跌幅不用自訂名稱（讀取中念「…」，和畫面一樣）");
+  assert.ok(src.includes('h("span", { class: "visually-hidden" }, "近 30 天 ")'));
+});

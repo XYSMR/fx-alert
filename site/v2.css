@@ -76,7 +76,11 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-kpi[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .v2-kpi-top { display: flex; align-items: center; gap: 10px; }
 .v2-kpi-name { font-size: 15px; font-weight: 700; }
-.v2-kpi-rate { font-size: 30px; font-weight: 700; line-height: 1.2; }
+.v2-kpi-rate { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-size: 30px; font-weight: 700; line-height: 1.2; }
+/* D01：1 JPY = 0.2088 TWD 的「1 JPY =」「TWD」 */
+.v2-kpi-unit { font-size: 13px; font-weight: 500; color: var(--muted); }
+/* 「1 JPY =」自己一行（手機卡片窄也不會把數字擠斷）；「TWD」接在數字後面 */
+.v2-kpi-unit:first-child { flex-basis: 100%; line-height: 1.3; }
 .v2-kpi-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .v2-kpi-spark { width: 80px; height: 28px; flex: none; }
 
@@ -202,6 +206,13 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
 .v2-chart { display: flex; flex-direction: column; gap: 12px; }
 .v2-chart-box { position: relative; height: 250px; }
+/* D01：Y 軸單位和資料來源 */
+.v2-chart-unit { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+/* U01：從其他幣別清單選的才顯示 */
+.v2-back { margin: 0 0 4px; }
+.v2-chart { scroll-margin-top: 12px; }
+.v2-title:focus { outline: none; }
+.v2-title:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 
 .v2-converter { display: flex; flex-direction: column; gap: 14px; }
 .v2-conv-box {
@@ -518,3 +529,26 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-more[open] { display: flex; flex-direction: column; gap: 6px; }
 .v2-more .v2-note { margin: 0; }
 .v2-more .push-relation { margin: 0; }
+
+/* =====================================================================
+ * A01 點擊範圍（2026-12-03 審查）：實際可點的高度至少 44px（區間切換 40px＋外框 4px）。
+ * 字的大小不變；清單裡的連結用負的 margin 吃掉列的 padding，列的高度不變。
+ * ===================================================================== */
+.v2-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.v2-tab { min-height: 40px; }
+.v2-currency-select { min-height: 44px; padding: 4px 12px; }
+.v2-amount { min-height: 44px; }
+.v2-row-action .v2-link,
+.v2-list-more .v2-link,
+.v2-back .v2-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+}
+.v2-row-action .v2-link { margin: -12px -8px -12px 0; }
+.v2-back .v2-link { margin-left: -8px; }
+@media (max-width: 640px) {
+  /* 手機的「設定提醒」在第二行：上方不往上吃（不蓋到幣別那一列的點擊範圍） */
+  .v2-row-action .v2-link { margin: 0 -8px -12px 0; }
+}

@@ -39,7 +39,8 @@ test("漲跌一律灰色：漲跌相關的規則只能用 --muted，不能出現
 });
 
 test("新版的規則都在 .v2 底下（舊版不受影響），版面切換只靠 html[data-layout]", () => {
-  const css = noComments(V2);
+  // 手機版（PR 4）的 @media 只是外層：拆掉外層再檢查裡面的每一條規則
+  const css = noComments(V2).replace(/@media[^{]+\{/g, "");
   for (const [, sel] of css.matchAll(/([^{}]+)\{[^}]*\}/g)) {
     for (const part of sel.split(",").map((s) => s.trim())) {
       assert.match(part, /^(\.v2|html\[data-layout="v2"\]|html:not\(\[data-layout="v2"\]\))/, part);
@@ -55,4 +56,10 @@ test("不載入外部字型、不放寬 CSP", () => {
   assert.equal(csp, "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
     "img-src 'self' data:; connect-src 'self' https://*.supabase.co http://127.0.0.1:54321; " +
     "base-uri 'self'; form-action 'self'");
+});
+
+test("斷點只用 max-width（桌機為主，手機版往下覆蓋），而且只有兩個：900px、640px", () => {
+  const medias = [...noComments(V2).matchAll(/@media([^{]+)\{/g)].map((m) => m[1].trim());
+  assert.ok(medias.length > 0);
+  for (const m of medias) assert.match(m, /^\(max-width: (900|640)px\)$/, m);
 });

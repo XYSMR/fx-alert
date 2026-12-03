@@ -384,7 +384,15 @@ def test_push_private_key_comes_from_the_right_environment():
 def test_new_layout_assets_are_deployed():
     """新版面（new_layout）的檔案：國旗資料夾（含 MIT LICENSE）、layout.js、v2.css 都要部署"""
     assembled = _assembled_paths()
-    for f in ("flags", "layout.js", "v2.css"):
+    for f in ("flags", "layout.js", "layout2.js", "v2.css"):
         assert f in assembled, f
     site = WF.parents[1] / "site"
     assert (site / "flags" / "LICENSE").exists()
+
+
+def test_daily_closes_are_deployed_and_checked():
+    """新版面 90 天、1 年走勢讀 daily/：要部署，部署前也要檢查格式（不能是空的、不能有多餘欄位）"""
+    assert "daily" in _assembled_paths()
+    text = read("deploy-pages.yml")
+    assert "daily_problems" in text
+    assert "_site/daily" in text

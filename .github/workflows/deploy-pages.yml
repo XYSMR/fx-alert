@@ -77,9 +77,9 @@ jobs:
         run: |
           mkdir _site
           cp -r site/index.html site/style.css site/app.js site/flags.js site/trips.js site/account.js site/vendor \
-            site/data.json site/history site/unsubscribe.html site/unsubscribe.js site/privacy.html \
+            site/data.json site/history site/daily site/unsubscribe.html site/unsubscribe.js site/privacy.html \
             site/pwa.js site/push.js site/sw.js site/manifest.webmanifest site/icons \
-            site/layout.js site/v2.css site/flags _site/
+            site/layout.js site/layout2.js site/v2.css site/flags _site/
           find _site -type f | sort
 
       # 登入功能開關（GitHub → Settings → Variables，不是 Secrets：這些值本來就公開）
@@ -120,14 +120,19 @@ jobs:
           python - <<'PY'
           import json, sys
           from pathlib import Path
-          from fx_alert.build_site import history_problems, public_problems
+          from fx_alert.build_site import daily_problems, history_problems, public_problems
           problems = public_problems(json.load(open("_site/data.json", encoding="utf-8")))
           for path in sorted(Path("_site/history").glob("*.json")):
               problems += history_problems(json.loads(path.read_text(encoding="utf-8")))
+          daily = sorted(Path("_site/daily").glob("*.json"))
+          if not daily:
+              problems.append("_site/daily 是空的（新版面的 90 天、1 年走勢會讀不到）")
+          for path in daily:
+              problems += daily_problems(json.loads(path.read_text(encoding="utf-8")))
           if problems:
-              print("::error::公開的 data.json／history 含有個人設定：" + ", ".join(problems))
+              print("::error::公開的 data.json／history／daily 有問題：" + ", ".join(problems))
               sys.exit(1)
-          print("data.json 和 history/ 只有公開行情")
+          print("data.json、history/、daily/ 只有公開行情")
           PY
 
       - uses: actions/configure-pages@v6

@@ -923,5 +923,6 @@ if (typeof module !== "undefined" && module.exports) {
     isAccountGone, deleteErrorMessage, CONFIRM_TEXT, children,
   };
 } else {
-  window.FxAccount = { start };
+  // login：新版面（layout2.js）的「用 Google 登入」也用同一個流程
+  window.FxAccount = { start, login: () => (client ? login() : undefined) };
 }

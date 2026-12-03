@@ -157,6 +157,11 @@
     <p>資料產生於 <span id="generated-at">—</span><span id="preview-note"></span>・<a id="repo-link" href="https://github.com/XYSMR/fx-alert">原始碼</a><span id="privacy-note" hidden>・<a href="privacy.html">隱私說明</a></span></p>
   </footer>
 
+  <!-- 新版面（Figma v2，new_layout flag）：layout2.js 畫在這裡；<html data-layout="v2"> 時才顯示 -->
+  <main class="v2" id="v2" aria-label="FX Alert">
+    <p class="v2-sub">讀取中…</p>
+  </main>
+
   <script src="vendor/chart.umd.min.js"></script>
   <!-- config.js 由部署產生（python -m fx_alert site-config）。登入功能關閉時裡面只有
        {"authEnabled": false}；supabase-js 不在這裡載入，只有開啟時才由 account.js 動態載入 -->
@@ -167,6 +172,8 @@
   <script src="trips.js"></script>
   <script src="push.js"></script>
   <script src="account.js"></script>
+  <!-- 新版面（new_layout）：要在 app.js 之前，才收得到 fx:data 事件 -->
+  <script src="layout2.js"></script>
   <script src="app.js"></script>
   <script src="pwa.js"></script>
 </body>

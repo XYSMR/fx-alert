@@ -138,10 +138,21 @@
     return { amount: new Intl.NumberFormat("zh-TW").format(v.nowAmount), rateLine: `↓ 匯率 ${c.rate}` };
   }
 
-  /** 全部幣別：收起時前 6 種（常用排序），展開時全部 */
+  /** 常用幣別卡上的幣別（常用排序前 4 種） */
+  function kpiCodes(currencies) {
+    return byPopularity(currencies).slice(0, KPI_COUNT).map((c) => c.code);
+  }
+
+  /**
+   * 全部幣別：
+   *   收起：跳過常用幣別卡上已有的 4 種，從下一個常用幣別開始列 6 種
+   *   展開：全部（含卡片上的），照常用排序，每個幣別都找得到「設定提醒」
+   */
   function listRows(currencies, expanded) {
     const sorted = byPopularity(currencies);
-    return expanded ? sorted : sorted.slice(0, LIST_COLLAPSED);
+    if (expanded) return sorted;
+    const onCards = new Set(kpiCodes(currencies));
+    return sorted.filter((c) => !onCards.has(c.code)).slice(0, LIST_COLLAPSED);
   }
 
   /** 一開始選哪個幣別：網址 #JPY → 上次選的 → 最常用的 */
@@ -265,7 +276,7 @@
 
   function renderKpis() {
     return h("section", { class: "v2-kpis", "aria-label": "常用幣別" },
-      ...byPopularity(currencies()).slice(0, KPI_COUNT).map(kpiCard));
+      ...kpiCodes(currencies()).map(byCode).map(kpiCard));
   }
 
   // ----- 走勢圖 -----
@@ -438,8 +449,9 @@
 
   function renderList() {
     const rows = listRows(currencies(), S.expanded).map((c) =>
-      h("li", { class: "v2-row", "data-code": c.code, "aria-current": c.code === S.selected ? "true" : null },
+      h("li", { class: c.code === S.selected ? "v2-row is-current" : "v2-row", "data-code": c.code },
         h("button", { type: "button", class: "v2-row-main", onclick: () => select(c.code),
+          "aria-current": c.code === S.selected ? "true" : null,
           "aria-label": `${c.name} ${c.code}：${c.rate}，近 30 天 ${app.formatChange(c.change_pct)}。顯示走勢和試算` },
         flag(c.code),
         h("span", { class: "v2-row-name" }, `${c.name} ${c.code}`),
@@ -516,8 +528,11 @@
     try { localStorage.setItem(CURRENCY_KEY, code); } catch { /* 寫不進去沒關係 */ }
     for (const b of document.querySelectorAll(".v2-kpi")) b.setAttribute("aria-pressed", String(b.dataset.code === code));
     for (const li of document.querySelectorAll(".v2-row")) {
-      if (li.dataset.code === code) li.setAttribute("aria-current", "true");
-      else li.removeAttribute("aria-current");
+      const on = li.dataset.code === code;
+      li.classList.toggle("is-current", on);
+      const btn = li.querySelector(".v2-row-main");
+      if (on) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
     }
     const sel = document.getElementById("v2-currency");
     if (sel && sel.value !== code) sel.value = code;
@@ -536,7 +551,7 @@
   const exported = {
     RANGES, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
-    statusView, converterModel, listRows, initialCode,
+    statusView, converterModel, kpiCodes, listRows, initialCode,
   };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;

@@ -96,14 +96,48 @@ test("sparkPoints：寬 80、高 28，最高點在上、最低點在下；資料
 
 // ---------- 走勢圖 ----------
 
-test("seriesForRange：7 天、30 天用 history，只留區間內的點", () => {
+test("seriesForRange：7 天用每 30 分鐘的牌告（history），只留區間內的點", () => {
   const history = [
-    [new Date(NOW - 40 * DAY).toISOString(), "0.2000"],
-    [new Date(NOW - 20 * DAY).toISOString(), "0.2100"],
+    [new Date(NOW - 8 * DAY).toISOString(), "0.2000"],
+    [new Date(NOW - 5 * DAY).toISOString(), "0.2100"],
     [new Date(NOW - 2 * DAY).toISOString(), "0.2090"],
   ];
-  assert.equal(v.seriesForRange("30d", { history }, NOW).length, 2);
-  assert.equal(v.seriesForRange("7d", { history }, NOW).length, 1);
+  assert.equal(v.seriesForRange("7d", { history }, NOW).length, 2);
+});
+
+test("RANGES：7 天用牌告，30 天以上用每日收盤價（決定：30 天以上看收盤價）", () => {
+  assert.deepEqual(v.RANGES.map((r) => [r.key, r.source]),
+    [["7d", "history"], ["30d", "daily"], ["90d", "daily"], ["1y", "daily"]]);
+});
+
+test("seriesForRange：30 天用收盤價＋現價", () => {
+  const daily = [["2026-10-30", "0.2000"], ["2026-11-04", "0.2050"], ["2026-12-02", "0.2089"]];
+  const pts = v.seriesForRange("30d", { daily, rate: "0.2091", rateAt: "2026-12-03T10:30:00+08:00" }, NOW);
+  assert.deepEqual(pts.map((p) => p.v), [0.205, 0.2089, 0.2091]);
+});
+
+test("insertGaps：牌告相隔超過 3 小時、收盤價相隔超過 4 天就斷開；週末（3 天）不斷", () => {
+  const H = 3600 * 1000;
+  const hist = [{ t: 0, v: 1 }, { t: 0.5 * H, v: 2 }, { t: 4 * H, v: 3 }];
+  const g = v.insertGaps(hist, v.GAP_MS.history);
+  assert.deepEqual(g.map((p) => p.v), [1, 2, null, 3]);
+  const day = (iso) => ({ t: Date.parse(`${iso}T16:00:00+08:00`), v: 1 });
+  const weekend = [day("2026-11-06"), day("2026-11-09")]; // 週五 → 週一
+  assert.equal(v.insertGaps(weekend, v.GAP_MS.daily).length, 2);
+  const missing = [day("2026-11-06"), day("2026-11-12")]; // 漏了好幾個營業日
+  assert.deepEqual(v.insertGaps(missing, v.GAP_MS.daily).map((p) => p.v), [1, null, 1]);
+});
+
+test("rangeChangePct：第一點到最後一點，略過斷開的空值；點不夠時 null", () => {
+  assert.equal(v.rangeChangePct([{ v: 0.2 }, { v: null }, { v: 0.21 }]).toFixed(2), "5.00");
+  assert.equal(v.rangeChangePct([{ v: 0.2 }]), null);
+});
+
+test("全部幣別的 30 天變動和走勢圖標題用同一份資料、同一個函式", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('rangeChangePct(seriesForRange("30d"'), "列表從收盤價算");
+  assert.ok(!src.includes("formatChange(c.change_pct)"), "不再用 data.json 的 change_pct（那是牌告算的）");
+  assert.ok(src.includes("rangeChangePct(points)"), "標題也用 rangeChangePct");
 });
 
 test("seriesForRange：90 天、1 年用每日收盤價，今天還沒收盤時補上現價", () => {

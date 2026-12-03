@@ -67,9 +67,9 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 |---|---|
 | 常用幣別卡的漲跌 | `data.json` 的 `day_change_pct`：現價和前一個營業日收盤價（`prev_close`）比，▲▼ 灰色，寫「較前一營業日」 |
 | 常用幣別卡的迷你走勢 | `daily/<幣別>.json` 近 30 天的收盤價＋現價 |
-| 走勢 7 天、30 天 | `history/<幣別>.json`（每次檢查的牌告） |
-| 走勢 90 天、1 年 | `daily/<幣別>.json`（`daily_closes()`：seed 收盤價＋我們 16:00–16:10 的收盤價），今天還沒收盤時最後補現價 |
-| 全部幣別的變動 | `data.json` 的 `change_pct`（30 天） |
+| 走勢 7 天 | `history/<幣別>.json`（每 30 分鐘的牌告）；兩筆相隔超過 3 小時就斷開 |
+| 走勢 30 天、90 天、1 年 | `daily/<幣別>.json`（`daily_closes()`：seed 收盤價＋我們 16:00–16:10 的收盤價），今天還沒收盤時最後補現價；兩個收盤價相隔超過 4 天就斷開（週末 3 天不斷） |
+| 全部幣別的 30 天變動 | 和走勢圖 30 天同一份資料（收盤價＋現價）、同一個函式 `rangeChangePct`；舊版仍用 `data.json` 的 `change_pct`（牌告算的） |
 
 `daily/` 由 `build-site` 產生，部署前 `daily_problems()` 檢查欄位（只能有 code、start、dd、v）。
 點常用幣別卡、全部幣別的一列、試算的外幣選單，三者同步（記在 `fx-alert.currency`，和舊版共用）。

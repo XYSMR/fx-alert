@@ -43,13 +43,22 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
 /* ---------- 國旗徽章：flags/XXX.svg（flag-icons，MIT） ---------- */
 .v2-flag {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   overflow: hidden;
   flex: none;
   background: var(--blue-bg);
+}
+/* 外框畫在國旗「上面」：白色為主的國旗（新加坡下半、日本、韓國）才不會和白色卡片融在一起，看起來像被切掉 */
+.v2-flag::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--border);
+  pointer-events: none;
 }
 .v2-flag img { display: block; width: 36px; height: 36px; }
 

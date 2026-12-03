@@ -17,11 +17,17 @@
   const CURRENCY_KEY = "fx-alert.currency"; // 和舊版共用：切換版面時記得同一個幣別
   const RANGES = Object.freeze([
     { key: "7d", tab: "7 天", label: "近 7 天", days: 7, source: "history" },
-    { key: "30d", tab: "30 天", label: "近 30 天", days: 30, source: "history" },
+    { key: "30d", tab: "30 天", label: "近 30 天", days: 30, source: "daily" },
     { key: "90d", tab: "90 天", label: "近 90 天", days: 90, source: "daily" },
     { key: "1y", tab: "1 年", label: "近 1 年", days: 365, source: "daily" },
   ]);
   const DEFAULT_RANGE = "30d";
+  // 資料來源：7 天用每 30 分鐘的牌告（history/），30 天以上用每個營業日的收盤價（daily/）。
+  // 走勢圖、標題下的「變動・最高・最低」、全部幣別的「30 天變動」都從同一份資料、同一個函式算。
+  // 沒有資料的期間要斷開，不畫成一條斜線：
+  //   牌告：兩筆相隔超過 3 小時（11/14 起 24 小時檢查，正常不會超過 30 分鐘）
+  //   收盤價：兩個收盤價相隔超過 4 天（週末是 3 天；連假或我們漏記才會超過）
+  const GAP_MS = Object.freeze({ history: 3 * 3600 * 1000, daily: 4 * DAY });
   const HERO = Object.freeze({
     title: "出國換外幣，不用每天盯匯率",
     // 決定 8：用「出發前的提醒日」，用語保持中性
@@ -107,16 +113,32 @@
     return points.map(({ t, v }) => ({ t, v }));
   }
 
+  /** 相隔超過 maxGapMs 的兩點之間插一個空值（Chart.js spanGaps: false 會在那裡斷開） */
+  function insertGaps(points, maxGapMs) {
+    const out = [];
+    for (let i = 0; i < points.length; i += 1) {
+      if (i > 0 && points[i].t - points[i - 1].t > maxGapMs) {
+        out.push({ t: (points[i].t + points[i - 1].t) / 2, v: null });
+      }
+      out.push(points[i]);
+    }
+    return out;
+  }
+
+  /** 這段期間的變動 %：第一點 → 最後一點（走勢圖標題和全部幣別共用） */
+  function rangeChangePct(points) {
+    const v = points.map((p) => p.v).filter((x) => x !== null && Number.isFinite(x));
+    if (v.length < 2) return null;
+    return ((v[v.length - 1] - v[0]) / v[0]) * 100;
+  }
+
   /** 走勢圖標題下的一行：「近 30 天 −1.4%・最高 0.2124・最低 0.2082」 */
   function rangeSummary(points, key) {
     const range = RANGES.find((r) => r.key === key) || RANGES[1];
     if (points.length < 2) return `${range.label}資料不足`;
     const values = points.map((p) => p.v);
-    const first = values[0];
-    const last = values[values.length - 1];
-    const pct = ((last - first) / first) * 100;
     const fmt = (n) => n.toFixed(4);
-    return `${range.label} ${app.formatChange(pct)}・最高 ${fmt(Math.max(...values))}・最低 ${fmt(Math.min(...values))}`;
+    return `${range.label} ${app.formatChange(rangeChangePct(points))}・最高 ${fmt(Math.max(...values))}・最低 ${fmt(Math.min(...values))}`;
   }
 
   /** 頁首的資料狀態：app.js statusLine() 的結果 → 精簡文字（拿掉 ✓⚠✕ 和「（5 分鐘前）」） */
@@ -450,13 +472,14 @@
       plugins: target === null ? [] : [targetLinePlugin(target, `你的目標 ${formatTarget(target, c.rate)}`)],
       data: {
         datasets: [{
-          data: points.map((p) => ({ x: p.t, y: p.v })),
+          data: insertGaps(points, GAP_MS[range.source]).map((p) => ({ x: p.t, y: p.v })),
+          spanGaps: false,
           borderColor: blue,
           backgroundColor: fill,
           fill: true,
           borderWidth: 2,
           tension: 0.3,
-          pointRadius: (ctx2) => (ctx2.dataIndex === points.length - 1 ? 4 : 0),
+          pointRadius: (ctx2) => (ctx2.dataIndex === ctx2.dataset.data.length - 1 ? 4 : 0),
           pointBackgroundColor: blue,
           pointHoverRadius: 4,
         }],
@@ -571,11 +594,11 @@
       h("li", { class: c.code === S.selected ? "v2-row is-current" : "v2-row", "data-code": c.code },
         h("button", { type: "button", class: "v2-row-main", onclick: () => select(c.code),
           "aria-current": c.code === S.selected ? "true" : null,
-          "aria-label": `${c.name} ${c.code}：${c.rate}，近 30 天 ${app.formatChange(c.change_pct)}。顯示走勢和試算` },
+          "aria-label": `${c.name} ${c.code}：${c.rate}。顯示走勢和試算` },
         flag(c.code),
         h("span", { class: "v2-row-name" }, `${c.name} ${c.code}`),
         h("span", { class: "v2-row-rate" }, c.rate),
-        h("span", { class: "v2-row-change" }, app.formatChange(c.change_pct))),
+        listChange(c)),
         h("span", { class: "v2-row-action" },
           // 登入後的「設定提醒」在新版面 PR 3b（原地新增到價提醒）
           S.me.loggedIn ? null : h("button", { type: "button", class: "v2-link", onclick: login }, "設定提醒"))));
@@ -596,6 +619,23 @@
       unsupported.length
         ? h("p", { class: "v2-note" }, `※ ${unsupported.map((u) => u.name).join("、")}兆豐只提供即期匯率，不支援`)
         : null);
+  }
+
+  /**
+   * 全部幣別的「30 天變動」：和走勢圖 30 天同一份資料（收盤價＋現價）、同一個函式（rangeChangePct），
+   * 讀到之前顯示「…」。
+   */
+  function listChange(c) {
+    const span = h("span", { class: "v2-row-change", "aria-label": "近 30 天變動讀取中" }, "…");
+    dailyOf(c).then((daily) => {
+      const pct = rangeChangePct(seriesForRange("30d", { daily, rate: c.rate, rateAt: c.rate_at }, S.nowMs));
+      span.textContent = app.formatChange(pct);
+      span.setAttribute("aria-label", `近 30 天 ${app.formatChange(pct)}`);
+    }).catch(() => {
+      span.textContent = "—";
+      span.setAttribute("aria-label", "近 30 天變動讀不到");
+    });
+    return span;
   }
 
   // ----- 頁尾 -----
@@ -988,7 +1028,7 @@
   }
 
   const exported = {
-    RANGES, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
+    RANGES, GAP_MS, insertGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, converterModel, kpiCodes, listRows, initialCode,
     TRIP_STEP_LABELS, TRIP_NOTE, ADD_TRIP_TEXT, monthDay, tripTitle, tripCardModel, targetOf, formatTarget, targetLine,

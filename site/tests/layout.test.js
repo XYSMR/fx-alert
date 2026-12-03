@@ -191,3 +191,64 @@ test("index.html：layout.js 在 <head>、在 v2.css 之後（畫面出來前就
   assert.ok(head.includes('<script src="layout.js"></script>'));
   assert.ok(head.indexOf('href="v2.css"') < head.indexOf('src="layout.js"'));
 });
+
+// ---------- V1：data.json 的 public_flags（訪客也用新版） ----------
+
+function dataEvent(b, publicOn) {
+  b.sandbox.document.dispatchEvent(new b.sandbox.CustomEvent("fx:data",
+    { detail: { data: publicOn === undefined ? {} : { public_flags: { new_layout: publicOn } } } }));
+}
+
+test("decideLayout：訪客在公開開關開啟時用新版；登入照 flag", () => {
+  assert.equal(l.decideLayout({ loggedIn: false, flagOn: false, remembered: false, publicOn: true }), "v2");
+  assert.equal(l.decideLayout({ loggedIn: true, flagOn: false, remembered: false, publicOn: true }), "v1", "登入時 flag 優先（kill switch）");
+});
+
+test("V1：訪客（沒記住）收到 public_flags.new_layout = true → 新版，並記在這台裝置；關掉後回舊版", () => {
+  const b = browser();
+  b.sandbox.FxLayout.register({});
+  assert.equal(b.attrs["data-layout"], "v1");
+  dataEvent(b, true);
+  assert.equal(b.attrs["data-layout"], "v2");
+  assert.equal(b.storage.getItem(l.PUBLIC_KEY), "v2", "下次打開在 <head> 就能決定，不閃舊版");
+  dataEvent(b, false); // kill switch：下一次產生網站資料後
+  assert.equal(b.attrs["data-layout"], "v1");
+  assert.equal(b.storage.getItem(l.PUBLIC_KEY), null);
+});
+
+test("V1：上次公開開關是開的 → 一打開就是新版（讀取中），不閃舊版", () => {
+  const attrs = {};
+  const storage = memoryStorage();
+  storage.setItem(l.PUBLIC_KEY, "v2");
+  const document = {
+    documentElement: { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } },
+    addEventListener() {}, dispatchEvent() {},
+  };
+  class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+  const sandbox = { document, localStorage: storage, CustomEvent, URLSearchParams, location: { search: "" } };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../layout.js"), "utf8"), sandbox);
+  assert.equal(attrs["data-layout"], "v2");
+});
+
+test("V1：?layout=v1 時公開開關也不切新版；data.json 沒有 public_flags 當作關閉", () => {
+  const forced = browser({ search: "?layout=v1" });
+  forced.sandbox.FxLayout.register({});
+  dataEvent(forced, true);
+  assert.equal(forced.attrs["data-layout"], "v1");
+  const b = browser();
+  b.sandbox.FxLayout.register({});
+  dataEvent(b, undefined);
+  assert.equal(b.attrs["data-layout"], "v1");
+  dataEvent(b, "true"); // 不是布林 true 不算
+  assert.equal(b.attrs["data-layout"], "v1");
+});
+
+test("V1：公開開關開、但登入的人 flag 關（kill switch）→ 舊版", () => {
+  const b = browser();
+  b.sandbox.FxLayout.register({});
+  dataEvent(b, true);
+  b.flags(true, false);
+  assert.equal(b.attrs["data-layout"], "v1");
+});

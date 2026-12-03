@@ -149,6 +149,9 @@ def public_problems(data: dict[str, Any]) -> list[str]:
         problems.append("alerts")
     if "edit_config_url" in data:
         problems.append("edit_config_url")
+    flags = data.get("public_flags", {})
+    if not isinstance(flags, dict) or any(not isinstance(v, bool) for v in flags.values()):
+        problems.append("public_flags")
     return problems
 
 
@@ -160,6 +163,7 @@ def build_data(
     repo: str | None = None,
     public: bool = False,
     seed_path: Path = SEED_PATH,
+    public_flags: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
     repo = repo or _repo()
     # 每日收盤價（兆豐官方回補 + 我們自己的資料）：「現在的價格在近 30 天是第幾低」
@@ -272,6 +276,8 @@ def build_data(
                 c.pop(k, None)
         data["alerts"] = []
         del data["edit_config_url"]
+        # 訪客也看得到的 flag（V1）：只有布林值。讀的動作在 public_flags.py（這裡不讀環境變數）
+        data["public_flags"] = {k: v is True for k, v in (public_flags or {}).items()}
     return data
 
 

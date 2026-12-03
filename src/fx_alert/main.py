@@ -672,7 +672,16 @@ def _cmd_build_site(args) -> int:
     try:
         cfg = load_config(args.config)
         data_dir = args.data_dir or cfg.data_dir
-        data = build_data(cfg, data_dir, now=datetime.now(TAIPEI), public=args.public)
+        flags = None
+        if args.public:
+            # V1：訪客要不要看新版（用公開的 publishable key 讀；讀不到就是舊版）
+            from fx_alert.public_flags import fetch_public_flags
+
+            flags, why = fetch_public_flags(os.environ)
+            print(f"公開 flag：{flags}" + (f"（{why}，一律關閉）" if why else ""))
+        data = build_data(
+            cfg, data_dir, now=datetime.now(TAIPEI), public=args.public, public_flags=flags
+        )
     except (ConfigFileError, StateError) as exc:
         print(f"產生 data.json 失敗：{exc}", file=sys.stderr)
         return 1

@@ -73,6 +73,22 @@
   }
 
   /**
+   * 這台裝置有沒有登入紀錄（supabase-js 存在 localStorage 的 sb-<專案>-auth-token）。
+   * 只當提示：新版畫好之前，有紀錄就不顯示訪客的介紹區（不會先閃介紹區再換成「我的換匯計畫」）。
+   * 真正有沒有登入，等 account.js 的 fx:session。讀不到 localStorage 當作沒有。
+   */
+  function hasSessionHint(storage) {
+    try {
+      for (let i = 0; i < storage.length; i += 1) {
+        if (/^sb-[a-z0-9]+-auth-token$/.test(storage.key(i) || "")) return true;
+      }
+    } catch {
+      // 無痕模式等
+    }
+    return false;
+  }
+
+  /**
    * 實際套用的版面：新版的畫面還沒準備好就用舊版；
    * waiting（一打開就記住新版、頁面還在載入）時先用新版的「讀取中…」，不先閃出舊版。
    */
@@ -96,6 +112,7 @@
 
   function start(win) {
     const forced = forcedOldLayout(win.location && win.location.search);
+    if (hasSessionHint(win.localStorage)) win.document.documentElement.setAttribute("data-signed-in", "true");
     if (forced) writeRemembered(win.localStorage, false); // ?layout=v1：忘掉這台裝置記住的新版
     // V1：部署時標在 index.html 的公開開關（第一次造訪也能在 <head> 就決定），或這台裝置上次讀到的
     const marked = win.document.documentElement.getAttribute("data-layout-public") === V2;
@@ -135,7 +152,7 @@
     });
   }
 
-  const exported = { STORAGE_KEY, PUBLIC_KEY, readPublic, writePublic, decideLayout, forcedOldLayout, readRemembered, writeRemembered, effectiveLayout };
+  const exported = { STORAGE_KEY, PUBLIC_KEY, hasSessionHint, readPublic, writePublic, decideLayout, forcedOldLayout, readRemembered, writeRemembered, effectiveLayout };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   } else {

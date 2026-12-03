@@ -284,3 +284,12 @@ test("V1：標記了但 data.json 說已經關掉（kill switch 後還在快取�
   b.sandbox.document.dispatchEvent(new b.sandbox.CustomEvent("fx:data", { detail: { data: { public_flags: { new_layout: false } } } }));
   assert.equal(b.attrs["data-layout"], "v1");
 });
+
+test("hasSessionHint：有 supabase-js 的 sb-<專案>-auth-token 才算；讀不到當作沒有", () => {
+  const store = (keys) => ({ length: keys.length, key: (i) => keys[i] ?? null });
+  assert.equal(l.hasSessionHint(store(["fx-layout", "sb-hvfgxplwjpnxizhlatjn-auth-token"])), true);
+  assert.equal(l.hasSessionHint(store(["fx-layout", "sb-x-auth-token-code-verifier"])), false, "只認登入紀錄本身");
+  assert.equal(l.hasSessionHint(store([])), false);
+  assert.equal(l.hasSessionHint({ get length() { throw new Error("blocked"); } }), false);
+  assert.equal(l.hasSessionHint(memoryStorage()), false, "沒有 length 的物件也不出錯");
+});

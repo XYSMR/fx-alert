@@ -9,6 +9,8 @@
 /* ---------- 版面切換：<html data-layout="v2"> 時只顯示新版 ---------- */
 html[data-layout="v2"] body > :not(.v2):not(script) { display: none !important; }
 html:not([data-layout="v2"]) .v2 { display: none !important; }
+/* 新版畫好之前的固定內容（index.html）：這台裝置有登入紀錄時不顯示訪客的介紹區和登入按鈕 */
+html[data-layout="v2"][data-signed-in="true"] .v2-static-guest { display: none; }
 /* style.css 的 body 限寬 1040px、有內距、行高 1.5；新版的寬度和內距由 .v2 自己決定（設計稿：1080 寬、內容 1040） */
 html[data-layout="v2"] body { max-width: none; padding: 0; }
 

@@ -47,12 +47,20 @@ test("listRows：收起時跳過常用幣別卡的 4 種，從第 5 個常用幣
   assert.deepEqual(v.listRows(list, false).map((c) => c.code), ["CNY", "HKD", "THB", "SGD", "GBP", "AUD"]);
 });
 
-test("listRows：展開時 18 種全列、照常用排序，包含卡片上的幣別", () => {
+test("listRows：展開時列卡片以外的 14 種、照常用排序；收起的 6 種就是展開的前 6 種（順序一致）", () => {
   const list = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, popular_rank: 18 - i }));
-  const rows = v.listRows(list, true).map((c) => c.code);
-  assert.equal(rows.length, 18);
-  assert.deepEqual(rows.slice(0, 4), v.kpiCodes(list));
-  assert.equal(rows[0], "C17");
+  const open = v.listRows(list, true).map((c) => c.code);
+  const closed = v.listRows(list, false).map((c) => c.code);
+  assert.equal(open.length, 14);
+  for (const code of v.kpiCodes(list)) assert.ok(!open.includes(code), `${code} 在卡片上，不重複列`);
+  assert.deepEqual(closed, open.slice(0, 6), "展開只往下多出幾列，上面的列不動");
+  assert.equal(open[0], "C13");
+});
+
+test("看其他 N 種：N 是卡片以外、收起時沒列出的幣別數", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("`看其他 ${total - LIST_COLLAPSED} 種幣別 ▾`"));
+  assert.ok(src.includes("const total = listRows(currencies(), true).length;"));
 });
 
 test("選中不只靠顏色：卡片 aria-pressed、列的按鈕 aria-current，鍵盤焦點有深色外框", () => {

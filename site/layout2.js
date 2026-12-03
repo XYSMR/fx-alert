@@ -937,17 +937,16 @@
     return popular.map((c) => h("option", { value: c.code }, `${c.name} ${c.code}`));
   }
 
-  function addTripCard(today) {
+  /**
+   * 新增旅程：入口只有標題右邊的「＋ 新增旅程」（PM 2026-12-03：不再放虛線卡，避免同一區塊兩個入口）。
+   * 沒按時：沒有旅程就顯示空白狀態（附功能說明），有旅程就不顯示；按了才在這裡展開表單。
+   */
+  function addTripCard(today, tripCount) {
     const lib = tripLib();
     if (!S.tripUi.adding) {
-      return h("button", { type: "button", class: "v2-trip-add", onclick: () => {
-        S.tripUi.adding = true;
-        redrawTrips();
-        document.getElementById("v2-trip-currency")?.focus();
-      } },
-      h("span", { class: "v2-trip-add-plus", "aria-hidden": "true" }, "＋"),
-      h("span", { class: "v2-trip-add-title" }, "新增旅程"),
-      h("span", { class: "v2-trip-add-text" }, ADD_TRIP_TEXT));
+      return tripCount > 0 ? null : h("div", { class: "v2-card v2-trip-empty" },
+        h("p", { class: "v2-trip-empty-title" }, "還沒有旅程"),
+        h("p", { class: "v2-note" }, `${ADD_TRIP_TEXT}。按右上角「＋ 新增旅程」開始。`));
     }
     const select = h("select", { id: "v2-trip-currency", class: "v2-input" }, ...currencyOptions());
     select.value = S.selected && byCode(S.selected) ? S.selected : select.value;
@@ -1135,12 +1134,12 @@
       readonly ? h("p", { class: "v2-note", role: "status" }, lib.PAUSED_TEXT) : null,
       S.tripsError === "error" ? h("p", { class: "v2-status", "data-tone": "error" }, "讀不到你的旅程，請重新整理頁面") : null,
       status,
-      // 設計稿：1 個旅程＋新增卡 → 旅程卡寬、新增卡 330px；其他情況一列兩張一樣寬
-      h("div", { class: trips.length === 1 && !readonly && !full && !S.tripUi.adding ? "v2-trip-grid v2-trip-grid--one" : "v2-trip-grid" },
+      // 一列兩張一樣寬；只有一張卡（1 個旅程、或還沒有旅程的空白狀態）時佔滿整列
+      h("div", { class: !S.tripUi.adding && trips.length <= 1 ? "v2-trip-grid v2-trip-grid--solo" : "v2-trip-grid" },
         ...trips.map((t) => tripCard(t, today, readonly)),
         readonly ? null : full
           ? h("p", { class: "v2-trip-full v2-note" }, `最多 ${lib.MAX_TRIPS} 個旅程（出發後或刪除一趟才能再新增）`)
-          : addTripCard(today)),
+          : addTripCard(today, trips.length)),
       h("p", { class: "v2-note" }, TRIP_NOTE));
   }
 

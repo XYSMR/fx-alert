@@ -449,3 +449,15 @@ test("走勢圖 30 天以上用營業日曆斷線，讀不到日曆才退回 4 �
   assert.ok(src.includes("chartPoints(points, range.source)"));
   assert.ok(src.includes("insertDailyGaps(points, isBusinessDay) : insertGaps(points, GAP_MS[source])"));
 });
+
+// ---------- 新增旅程只留一個入口（PM 2026-12-03） ----------
+
+test("新增旅程只有標題右邊的按鈕；沒有旅程時顯示空白狀態（附說明），不再有虛線卡按鈕", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!src.includes('class: "v2-trip-add"'), "虛線卡按鈕已移除");
+  assert.equal((src.match(/"＋ 新增旅程"/g) || []).length, 1, "只有一個新增入口");
+  assert.ok(src.includes("tripCount > 0 ? null"), "有旅程時不顯示空白狀態");
+  assert.ok(src.includes("v2-trip-empty"));
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  assert.ok(!css.includes(".v2-trip-add"), "舊樣式已刪除");
+});

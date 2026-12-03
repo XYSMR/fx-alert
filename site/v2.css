@@ -79,7 +79,7 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 12px;
+  padding: 12px;
   border-bottom: 1px solid var(--border);
 }
 .v2-row-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; }
@@ -156,3 +156,108 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .v2-live[data-tone="warn"] { color: var(--amber); }
 .v2-live[data-tone="error"] { color: var(--red); }
+
+/* =====================================================================
+ * 訪客版・桌機（新版面 PR 2）：設計稿 7:32
+ * ===================================================================== */
+
+/* ---------- 頁首 ---------- */
+.v2-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.v2-brand-name { margin: 0; font-size: 24px; font-weight: 700; color: var(--text); }
+.v2-brand-sub { font-size: 14px; }
+.v2-header-right { display: flex; align-items: center; gap: 16px; }
+.v2-live[data-tone="idle"] { color: var(--muted); }
+
+/* ---------- 藍色介紹區 ---------- */
+.v2-hero {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 28px;
+  border-radius: 16px;
+  background: var(--blue);
+  color: var(--surface);
+}
+.v2-hero-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-hero-title { margin: 0; font-size: 26px; font-weight: 700; }
+.v2-hero-desc { margin: 0; font-size: 15px; }
+.v2-hero-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.v2-hero-note { margin: 0; font-size: 12px; }
+
+/* ---------- 常用幣別 ---------- */
+.v2-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.v2-spark-line { stroke: var(--blue); }
+
+/* ---------- 走勢圖＋試算 ---------- */
+.v2-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.v2-chart { display: flex; flex-direction: column; gap: 12px; }
+.v2-chart-box { position: relative; height: 250px; }
+
+.v2-converter { display: flex; flex-direction: column; gap: 14px; }
+.v2-conv-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.v2-conv-box--result { background: var(--chip); }
+.v2-conv-label { margin: 0; font-size: 12px; color: var(--muted); }
+.v2-conv-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.v2-currency-pill,
+.v2-currency-select {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--blue-bg);
+  color: var(--blue);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+.v2-currency-select { cursor: pointer; }
+.v2-amount {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  text-align: right;
+}
+.v2-amount:focus-visible, .v2-currency-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.v2-conv-rate { margin: 0; text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); }
+.v2-conv-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* ---------- 全部幣別 ---------- */
+.v2-list { display: flex; flex-direction: column; gap: 4px; }
+.v2-list-head { align-items: flex-start; padding-bottom: 8px; }
+.v2-list-head .v2-sub { margin: 0; }
+.v2-rows { list-style: none; margin: 0; padding: 0; }
+.v2-row-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.v2-row[aria-current="true"] { background: var(--blue-bg); }
+.v2-row-main:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+.v2-list-more { margin: 0; padding-top: 10px; text-align: center; }
+
+/* ---------- 頁尾 ---------- */
+.v2-footer { display: flex; flex-direction: column; gap: 6px; }
+.v2-footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.v2-footer .v2-link { font-size: 13px; }
+.v2-install-help { margin: 0; }

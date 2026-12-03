@@ -104,6 +104,15 @@ def test_build_data_full(cfg):
     assert data["history_since"] == "2026-10-01T09:05:00+08:00"  # 最早一筆（就算超過 30 天）
 
     jpy, krw = data["currencies"]
+    # 較前一營業日：現價那筆牌告是 11/09，前一個營業日是 11/06（11/07、11/08 週末），官方收盤 0.2112
+    assert jpy.pop("prev_close") == {"date": "2026-11-06", "rate": "0.2112"}
+    assert jpy.pop("day_change_pct") == -2.98  # (0.2049 − 0.2112) / 0.2112
+    # 近 1 年的收盤價：seed 從 2025-11-17 開始，到今天（11/09，官方收盤優先）
+    daily = jpy.pop("daily")
+    assert daily[0] == ["2025-11-17", "0.2051"]
+    assert daily[-1] == ["2026-11-09", "0.2119"]
+    assert [d for d, _ in daily] == sorted(d for d, _ in daily)
+    assert all(d <= "2026-11-09" for d, _ in daily), "不能有今天以後的資料"
     assert jpy == {
         "code": "JPY",
         "name": "日圓",
@@ -300,7 +309,13 @@ def test_public_data_has_no_personal_settings(cfg):
     data = build_data(cfg, cfg.data_dir, now=NOW, repo="XYSMR/fx-alert", public=True)
     assert public_problems(data) == []
     assert public_problems(full) != []  # 檢查本身有效：完整版一定會被抓到
-    text = json.dumps(data, ensure_ascii=False)
+    # 公開行情（走勢、每日收盤價）裡本來就會有 0.2050 之類的價格，所以只檢查行情以外的部分
+    market = ("history", "daily", "rate", "high", "low", "prev_close")
+    rest = {
+        **data,
+        "currencies": [{k: v for k, v in c.items() if k not in market} for c in data["currencies"]],
+    }
+    text = json.dumps(rest, ensure_ascii=False)
     for word in ("0.205", "0.0250", "target", "triggered", "edit/main/config.yaml"):
         assert word not in text, word
     assert data["alerts"] == []
@@ -311,7 +326,17 @@ def test_public_data_keeps_public_market_data(cfg):
     full = build_data(cfg, cfg.data_dir, now=NOW, repo="XYSMR/fx-alert")
     data = build_data(cfg, cfg.data_dir, now=NOW, repo="XYSMR/fx-alert", public=True)
     for pub, ful in zip(data["currencies"], full["currencies"], strict=True):
-        for k in ("code", "name", "rate", "rate_at", "high", "low", "history"):
+        for k in (
+            "code",
+            "name",
+            "rate",
+            "rate_at",
+            "high",
+            "low",
+            "history",
+            "daily",
+            "prev_close",
+        ):
             assert pub[k] == ful[k], k
     for k in ("schema", "generated_at", "last_check", "quoted_at", "source", "business_hours"):
         assert data[k] == full[k], k
@@ -415,4 +440,91 @@ def test_write_data_json_splits_history(cfg, tmp_path):
     # 原本的 data 沒有被改掉（寫檔不影響呼叫端）
     assert "history" in data["currencies"][0]
     # 多人版：data.json 只有公開行情
+    assert public_problems(written) == []
+
+
+# ---------- 較前一營業日、近 1 年收盤價（新版面） ----------
+
+
+def test_previous_close_is_the_last_business_day_before_the_quote_date():
+    from datetime import date
+
+    from fx_alert.build_site import previous_close
+
+    closes = {
+        date(2026, 11, 5): D("0.2115"),
+        date(2026, 11, 6): D("0.2112"),
+        date(2026, 11, 9): D("0.2119"),
+    }
+    # 週一（11/09）的牌告：和週五（11/06）比，不是和同一天的收盤比
+    assert previous_close(closes, date(2026, 11, 9)) == (date(2026, 11, 6), D("0.2112"))
+    # 週六看到的現價是週五的牌告（日期 11/06）：和週四比
+    assert previous_close(closes, date(2026, 11, 6)) == (date(2026, 11, 5), D("0.2115"))
+    assert previous_close(closes, date(2026, 11, 5)) is None
+    assert previous_close({}, date(2026, 11, 9)) is None
+
+
+@pytest.mark.parametrize(
+    ("rate", "prev", "pct"),
+    [
+        ("0.2049", "0.2112", -2.98),
+        ("0.2112", "0.2112", 0.0),
+        ("33.2900", "33.1500", 0.42),
+        ("0.0269", "0.0268", 0.37),
+    ],
+)
+def test_day_change_pct(rate, prev, pct):
+    from fx_alert.build_site import day_change_pct
+
+    assert day_change_pct(D(rate), D(prev)) == pct
+
+
+def test_recent_daily_keeps_one_year_up_to_today():
+    from datetime import date
+
+    from fx_alert.build_site import DAILY_DAYS, recent_daily
+
+    today = date(2026, 12, 3)
+    closes = {
+        date(2025, 12, 2): D("0.2000"),  # 366 天前：超過 1 年
+        date(2025, 12, 3): D("0.2001"),  # 剛好 1 年（含今天共 366 天）
+        date(2026, 12, 2): D("0.2091"),
+        date(2026, 12, 4): D("0.9999"),  # 未來：不會有，但也不能輸出
+    }
+    assert DAILY_DAYS == 366
+    assert recent_daily(closes, today) == [["2025-12-03", "0.2001"], ["2026-12-02", "0.2091"]]
+
+
+def test_compact_daily_round_trip_and_problems():
+    from fx_alert.build_site import compact_daily, daily_problems
+
+    daily = [["2026-11-05", "0.2115"], ["2026-11-06", "0.2112"], ["2026-11-09", "0.2119"]]
+    obj = compact_daily("JPY", daily)
+    assert obj == {"code": "JPY", "start": "2026-11-05", "dd": [0, 1, 3], "v": [2115, 2112, 2119]}
+    assert daily_problems(obj) == []
+    assert daily_problems({**obj, "target": "0.205"}) == ["JPY.target"]
+    assert compact_daily("JPY", []) == {"code": "JPY", "start": None, "dd": [], "v": []}
+    with pytest.raises(ValueError):
+        compact_daily("JPY", [["2026-11-05", "0.21155"]])
+
+
+def test_write_data_json_writes_daily_files(cfg, tmp_path):
+    from fx_alert.build_site import daily_problems, write_data_json
+
+    seed(cfg)
+    data = build_data(cfg, cfg.data_dir, now=NOW, public=True)
+    out = tmp_path / "site" / "data.json"
+    (tmp_path / "site" / "daily").mkdir(parents=True)
+    (tmp_path / "site" / "daily" / "OLD.json").write_text("{}", encoding="utf-8")
+    write_data_json(data, out)
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert all("daily" not in c for c in written["currencies"])
+    assert [c["daily_url"] for c in written["currencies"]] == ["daily/JPY.json", "daily/KRW.json"]
+    assert sorted(p.name for p in (tmp_path / "site" / "daily").iterdir()) == [
+        "JPY.json",
+        "KRW.json",
+    ]
+    jpy = json.loads((tmp_path / "site" / "daily" / "JPY.json").read_text(encoding="utf-8"))
+    assert jpy["start"] == "2025-11-17" and jpy["v"][0] == 2051 and daily_problems(jpy) == []
+    assert written["currencies"][0]["day_change_pct"] == -2.98
     assert public_problems(written) == []

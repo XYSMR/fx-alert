@@ -578,8 +578,14 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+/** 通知新版面（layout2.js）：資料、狀態更新了。舊版本身不聽這些事件 */
+function announce(type, detail) {
+  document.dispatchEvent(new CustomEvent(type, { detail }));
+}
+
 function renderStatus(data, now) {
   const s = statusLine(data, now);
+  announce("fx:status", { ...s, actionsUrl: data.actions_url ?? null });
   const box = $("status");
   box.className = `status ${s.tone}`;
   const parts = [s.text];
@@ -979,6 +985,8 @@ async function main() {
     showError("data.json 格式不符，請重新執行 build-site。");
     return;
   }
+  // 新版面（new_layout）用同一份資料：不用再讀一次 data.json
+  announce("fx:data", { data, now: now.toISOString(), base: dataBase.href, auth: Boolean(plan.auth) });
   // 先用 data.json 顯示（不會留白），讀到 Supabase 的 check_status 再更新成最新的檢查時間
   renderStatus({ ...data, last_check: statusRecord(null, data) }, now);
   if (plan.auth) {

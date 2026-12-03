@@ -12,16 +12,19 @@
 
 計算都在這裡做完（距離目標幾 %、狀態、30 天範圍），前端只負責顯示。
 
-輸出拆成兩種檔案（全部 18 種幣別的走勢放在一個檔案會超過 1 MB）：
-  * data.json：每個幣別的現價、30 天最高最低、期間變動等（約幾 KB），頁面一打開就載入
-  * history/<幣別>.json：該幣別的走勢，壓縮格式（見 compact_history），前端選了那個幣別才載入
+輸出拆成三種檔案（全部 18 種幣別的走勢放在一個檔案會超過 1 MB）：
+  * data.json：每個幣別的現價、30 天最高最低、期間變動、較前一營業日等（約幾 KB），頁面一打開就載入
+  * history/<幣別>.json：該幣別近 30 天每次檢查的牌告，壓縮格式（見 compact_history），
+    選了那個幣別才載入
+  * daily/<幣別>.json：該幣別近 1 年每個營業日的收盤價（見 compact_daily）。
+    新版面（new_layout）的走勢圖「90 天」「1 年」和常用幣別卡的迷你走勢線用
 """
 
 from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
@@ -81,6 +84,36 @@ def change_pct(series: list) -> float | None:
     first, last = series[0].cash_sell, series[-1].cash_sell
     pct = (last - first) / first * 100
     return float(pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)) + 0.0  # 不要 -0.0
+
+
+DAILY_DAYS = 366  # 每日收盤價保留 1 年（日曆天，含今天）
+
+
+def previous_close(closes: dict[date, Decimal], before: date) -> tuple[date, Decimal] | None:
+    """「前一個營業日」的收盤價：before（現價那筆牌告的日期）之前最近的一個收盤價。
+
+    有收盤價的日子就是兆豐的營業日（daily.py）。週末看到的現價是週五的牌告，所以和週四比。
+    """
+    days = [d for d in closes if d < before]
+    if not days:
+        return None
+    d = max(days)
+    return d, closes[d]
+
+
+def day_change_pct(rate: Decimal, prev: Decimal) -> float:
+    """現價和前一個營業日收盤價相比，變動幾 %（小數 2 位）。新版面標示「較前一營業日」。"""
+    pct = (rate - prev) / prev * 100
+    return float(pct.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def recent_daily(closes: dict[date, Decimal], today: date) -> list[list[str]]:
+    """近 1 年（DAILY_DAYS 個日曆天，含今天）的收盤價，依日期排序。
+
+    [["2025-12-04", "0.2085"], ...]
+    """
+    since = today - timedelta(days=DAILY_DAYS - 1)
+    return [[d.isoformat(), format_price(closes[d])] for d in sorted(closes) if since <= d <= today]
 
 
 def _add_minutes(t, minutes: int):
@@ -151,6 +184,12 @@ def build_data(
         if rule is None and not series:
             continue
         latest = series[-1] if series else None
+        cur_closes = closes.get(cur.code, {})
+        prev = (
+            previous_close(cur_closes, latest.quoted_at.astimezone(TAIPEI).date())
+            if latest
+            else None
+        )
         c: dict[str, Any] = {
             "code": cur.code,
             "name": cur.name_zh,
@@ -162,6 +201,12 @@ def build_data(
             "high": _extreme(series, max),
             "low": _extreme(series, min),
             "history": [[_iso(q.quoted_at), format_price(q.cash_sell)] for q in series],
+            # 較前一營業日：現價 vs 現價那筆牌告的日期之前最近的收盤價
+            "prev_close": (
+                {"date": prev[0].isoformat(), "rate": format_price(prev[1])} if prev else None
+            ),
+            "day_change_pct": day_change_pct(latest.cash_sell, prev[1]) if prev else None,
+            "daily": recent_daily(cur_closes, today),
             # 近 30 天（日曆天）的營業日收盤價裡，有幾天比現價低；資料不足 15 天時 enough=false
             "recent": (
                 recent_stats(closes[cur.code], latest.cash_sell, today).as_dict()
@@ -231,6 +276,7 @@ def build_data(
 
 
 HISTORY_KEYS = {"code", "start", "dt", "v"}
+DAILY_KEYS = {"code", "start", "dd", "v"}
 SCALE = int(1 / TICK)  # 價格 × 10⁴ 存成整數（兆豐牌告都是小數 4 位）
 
 
@@ -256,6 +302,34 @@ def compact_history(code: str, history: list[list[str]]) -> dict[str, Any]:
     return {"code": code, "start": history[0][0], "dt": dt, "v": values}
 
 
+def compact_daily(code: str, daily: list[list[str]]) -> dict[str, Any]:
+    """每日收盤價的壓縮格式（和 compact_history 同一個想法）：
+
+        {"code": "JPY", "start": "2025-12-04",
+         "dd": [0, 1, 3, 1, ...],      # 和前一個點相差幾天（第一個是 0）
+         "v":  [2085, 2091, ...]}      # 收盤價 × 10⁴ 的整數
+
+    前端 decodeDaily() 還原成 [日期, "0.2085"]。
+    """
+    if not daily:
+        return {"code": code, "start": None, "dd": [], "v": []}
+    days = [date.fromisoformat(d) for d, _ in daily]
+    dd = [0] + [(b - a).days for a, b in zip(days, days[1:], strict=False)]
+    values = []
+    for _, rate in daily:
+        scaled = Decimal(rate) * SCALE
+        if scaled != scaled.to_integral_value():
+            raise ValueError(f"{code} 的收盤價 {rate} 不是牌告的 4 位小數")
+        values.append(int(scaled))
+    return {"code": code, "start": daily[0][0], "dd": dd, "v": values}
+
+
+def daily_problems(obj: dict[str, Any]) -> list[str]:
+    """公開的 daily/<幣別>.json 只能有收盤價（code、start、dd、v），不能有其他欄位。"""
+    extra = sorted(set(obj) - DAILY_KEYS)
+    return [f"{obj.get('code')}.{k}" for k in extra]
+
+
 def history_problems(obj: dict[str, Any]) -> list[str]:
     """公開的 history/<幣別>.json 只能有走勢（code、start、dt、v），不能有其他欄位。"""
     extra = sorted(set(obj) - HISTORY_KEYS)
@@ -271,15 +345,17 @@ def _write_json(obj: Any, path: Path, *, indent: int | None = 2) -> None:
 
 
 def write_data_json(data: dict[str, Any], out: Path, history_dir: Path | None = None) -> None:
-    """寫出 data.json（不含走勢）和 history/<幣別>.json。
+    """寫出 data.json（不含走勢）、history/<幣別>.json 和 daily/<幣別>.json。
 
-    history_dir 預設是 data.json 旁邊的 history/；history_url 是相對於 data.json 的路徑。
-    舊的走勢檔（已經不在清單上的幣別）會先清掉。
+    history_dir 預設是 data.json 旁邊的 history/；daily/ 在 history_dir 旁邊。
+    history_url、daily_url 是相對於 data.json 的路徑。舊的檔案（已經不在清單上的幣別）會先清掉。
     """
     history_dir = history_dir or out.parent / "history"
-    history_dir.mkdir(parents=True, exist_ok=True)
-    for old in history_dir.glob("*.json"):
-        old.unlink()
+    daily_dir = history_dir.parent / "daily"
+    for folder in (history_dir, daily_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+        for old in folder.glob("*.json"):
+            old.unlink()
     slim = {**data, "currencies": []}
     for c in data["currencies"]:
         c = dict(c)
@@ -287,5 +363,9 @@ def write_data_json(data: dict[str, Any], out: Path, history_dir: Path | None = 
         path = history_dir / f"{c['code']}.json"
         _write_json(compact_history(c["code"], history), path, indent=None)
         c["history_url"] = path.relative_to(out.parent).as_posix()
+        daily = c.pop("daily", [])
+        dpath = daily_dir / f"{c['code']}.json"
+        _write_json(compact_daily(c["code"], daily), dpath, indent=None)
+        c["daily_url"] = dpath.relative_to(out.parent).as_posix()
         slim["currencies"].append(c)
     _write_json(slim, out)

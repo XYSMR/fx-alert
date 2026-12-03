@@ -39,10 +39,30 @@ test("byPopularity：popular_rank 小的在前，沒有排名的照牌告順序�
   assert.equal(list[0].code, "ZAR", "不改原本的陣列");
 });
 
-test("listRows：收起時 6 種，展開時全部", () => {
-  const list = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, popular_rank: i }));
-  assert.equal(v.listRows(list, false).length, v.LIST_COLLAPSED);
-  assert.equal(v.listRows(list, true).length, 18);
+test("listRows：收起時跳過常用幣別卡的 4 種，從第 5 個常用幣別開始列 6 種", () => {
+  const codes = ["JPY", "KRW", "USD", "EUR", "CNY", "HKD", "THB", "SGD", "GBP", "AUD", "CAD", "CHF",
+    "NZD", "MYR", "IDR", "PHP", "MOP", "VND"];
+  const list = codes.map((code, i) => ({ code, popular_rank: i + 1 })).reverse();
+  assert.deepEqual(v.kpiCodes(list), ["JPY", "KRW", "USD", "EUR"]);
+  assert.deepEqual(v.listRows(list, false).map((c) => c.code), ["CNY", "HKD", "THB", "SGD", "GBP", "AUD"]);
+});
+
+test("listRows：展開時 18 種全列、照常用排序，包含卡片上的幣別", () => {
+  const list = Array.from({ length: 18 }, (_, i) => ({ code: `C${i}`, popular_rank: 18 - i }));
+  const rows = v.listRows(list, true).map((c) => c.code);
+  assert.equal(rows.length, 18);
+  assert.deepEqual(rows.slice(0, 4), v.kpiCodes(list));
+  assert.equal(rows[0], "C17");
+});
+
+test("選中不只靠顏色：卡片 aria-pressed、列的按鈕 aria-current，鍵盤焦點有深色外框", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('"aria-pressed"'));
+  assert.ok(src.includes('"aria-current"'));
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  assert.match(css, /\.v2-kpi:focus-visible[^{]*\{\s*outline: 3px solid var\(--text\)/);
+  assert.match(css, /\.v2-row-main:focus-visible \{ outline: 3px solid var\(--text\)/);
+  assert.match(css, /\.v2-row\.is-current \{[^}]*box-shadow: inset 4px 0 0/);
 });
 
 test("initialCode：網址 #代碼 → 上次選的 → 最常用的", () => {

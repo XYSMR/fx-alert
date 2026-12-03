@@ -113,9 +113,10 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   cursor: pointer;
   text-decoration: none;
 }
+/* 鍵盤焦點：深色 3px 外框，和「選中」的藍框分得開 */
 .v2-btn:focus-visible, .v2-link:focus-visible, .v2-kpi:focus-visible, .v2-tab:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
 }
 
 /* ---------- 狀態標籤（Status Pill） ---------- */
@@ -229,7 +230,7 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   font-weight: 700;
   text-align: right;
 }
-.v2-amount:focus-visible, .v2-currency-select:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.v2-amount:focus-visible, .v2-currency-select:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
 .v2-conv-rate { margin: 0; text-align: center; font-size: 13px; font-weight: 500; color: var(--muted); }
 .v2-conv-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
@@ -252,8 +253,9 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   text-align: left;
   cursor: pointer;
 }
-.v2-row[aria-current="true"] { background: var(--blue-bg); }
-.v2-row-main:focus-visible { outline: 2px solid var(--blue); outline-offset: 4px; }
+/* 選中的一列：淺藍底＋左邊 4px 粗線（不只靠顏色）；按鈕本身帶 aria-current="true" */
+.v2-row.is-current { background: var(--blue-bg); box-shadow: inset 4px 0 0 var(--blue); }
+.v2-row-main:focus-visible { outline: 3px solid var(--text); outline-offset: 4px; }
 .v2-list-more { margin: 0; padding-top: 10px; text-align: center; }
 
 /* ---------- 頁尾 ---------- */

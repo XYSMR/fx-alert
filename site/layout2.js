@@ -324,6 +324,56 @@
     return [...rules].sort((a, b) => (rank.get(a.currency) ?? 999) - (rank.get(b.currency) ?? 999));
   }
 
+  // ---------- 純函式：最近的通知、通知設定（新版面 PR 3c） ----------
+
+  const NOTICE_COLLAPSED = 5;
+  const NOTICE_MAX = 20;
+
+  /** 台灣時間「12/02 10:05」 */
+  function noticeTime(iso) {
+    const d = new Date(Date.parse(iso) + 8 * 3600 * 1000);
+    if (Number.isNaN(d.getTime())) return "";
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  }
+
+  /**
+   * 到價通知（notifications）＋換匯計畫的提醒（trip_notifications）合在一起，新的在前，最多 20 筆。
+   *   到價：「日圓到價　0.2101（目標 0.3）」
+   *   換匯計畫：「換匯計畫・韓元　近 30 天相對低的價格」（用語和 trips.js 的 KIND_LABELS 同一份）
+   */
+  function noticeItems({ rules = [], trips = [], tripList = [], currencies = [], kindLabels = {}, lib }) {
+    const cur = new Map(currencies.map((c) => [c.code, c]));
+    const tripById = new Map(tripList.map((t) => [t.id, t]));
+    const items = [];
+    for (const n of rules) {
+      const c = cur.get(n.currency);
+      const name = c ? c.name : n.currency;
+      const rate = lib.formatDec(lib.parseDec(String(n.rate)) ?? 0n, lib.decimalsOf(c ? c.rate : null));
+      const target = lib.formatDec(lib.parseDec(String(n.target)) ?? 0n);
+      items.push({ at: n.sent_at, when: noticeTime(n.sent_at), what: `${name}到價`, detail: `${rate}（目標 ${target}）` });
+    }
+    for (const n of trips) {
+      const trip = tripById.get(n.trip_id);
+      const code = trip ? trip.currency : null;
+      const name = code ? cur.get(code)?.name ?? code : "旅程";
+      const at = n.sent_at ?? `${n.sent_on}T00:00:00+08:00`;
+      items.push({ at, when: n.sent_at ? noticeTime(n.sent_at) : monthDay(n.sent_on), what: `換匯計畫・${name}`,
+        detail: kindLabels[n.kind] ?? n.kind });
+    }
+    return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, NOTICE_MAX);
+  }
+
+  /** 通知設定的摘要三列（設計稿 8:246）；推播 null = web_push 沒開，不顯示那一列 */
+  function settingsSummary(profile, pushOn, lib) {
+    const rows = [
+      ["Email", profile && profile.email_enabled === false ? "已關閉" : "開啟"],
+      ["通知時段", `${lib.windowLabel(lib.notifyWindow(profile))}（台灣時間）`],
+    ];
+    if (pushOn !== null && pushOn !== undefined) rows.push(["推播", pushOn ? "這台裝置已開啟" : "這台裝置未開啟"]);
+    return rows;
+  }
+
   // ---------- 瀏覽器 ----------
 
   const S = {
@@ -343,6 +393,12 @@
     tripStatus: null, // { text, tone }
     ruleUi: { adding: false, addCode: null, draft: null, editing: null, confirm: null, far: null },
     ruleStatus: null, // { text, tone }
+    noticeAll: false,
+    settingsUi: { open: false, confirm: null },
+    settingsStatus: null,
+    pushOn: undefined, // 這台裝置的推播：undefined = 還沒讀、null = web_push 沒開
+    deleteOpen: false,
+    flash: null, // 刪除帳號後的完成訊息（舊版的 notice 在新版面看不到）
     chart: null,
     drawToken: 0,
   };
@@ -692,7 +748,7 @@
         ? "iPhone／iPad：用 Safari 點「分享」→「加入主畫面」，之後從主畫面的 FX Alert 圖示打開。"
         : "Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。");
     const installed = window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === null;
-    return h("footer", { class: "v2-footer" },
+    return h("footer", { class: "v2-footer", id: "v2-footer" },
       h("div", { class: "v2-footer-links" },
         installed ? null : h("button", { type: "button", class: "v2-link", "aria-controls": "v2-install-help",
           onclick: (e) => {
@@ -701,8 +757,12 @@
           } }, "加到手機主畫面"),
         S.data.repo_url ? h("a", { class: "v2-link", href: S.data.repo_url, target: "_blank", rel: "noopener" }, "原始碼") : null,
         h("a", { class: "v2-link", href: "privacy.html" }, "隱私說明"),
+        // 刪除帳號：紅色只用在危險操作（不是漲跌）；原地展開
+        S.me.loggedIn && !S.deleteOpen ? h("button", { type: "button", class: "v2-link v2-link--danger", "aria-controls": "v2-delete",
+          onclick: () => { S.deleteOpen = true; redrawFooter(); document.querySelector("#v2-delete input")?.focus(); } }, "刪除我的帳號") : null,
         h("span", { class: "v2-note" }, "匯率資料來源：兆豐銀行")),
-      help);
+      help,
+      S.me.loggedIn && S.deleteOpen ? deleteAccountPanel() : null);
   }
 
   // ----- 走勢圖的目標虛線（Chart.js plugin；顏色從 CSS 變數讀） -----
@@ -766,6 +826,8 @@
     }
     if (message) S.tripStatus = { text: message, tone };
     redrawTrips();
+    const notices = document.getElementById("v2-notices");
+    if (notices) notices.replaceWith(renderNotices()); // 換匯計畫的提醒也列在最近的通知
   }
 
   function redrawTrips() {
@@ -1268,6 +1330,205 @@
         : S.ruleUi.adding ? null : h("p", { class: "v2-note" }, "還沒有到價提醒。按「＋ 新增提醒」設定目標價，匯率跌到目標時通知你。"));
   }
 
+  // ----- 最近的通知、通知設定、刪除帳號（登入版，新版面 PR 3c） -----
+  // 寫入經過 store.js（Email、通知時段）；推播沿用 push.js 的 FxPush.section（開啟、關閉、裝置列表都是同一份）；
+  // 刪除帳號用 account.js 的同一個流程（FxAccount.deleteAccount）。
+  // 「修改」原地展開（決定 6）；關閉 Email 和刪除帳號都在原地確認，不跳瀏覽器視窗。
+
+  function renderNotices() {
+    const lib = ruleLib();
+    const items = lib ? noticeItems({
+      rules: S.me.notifications || [],
+      trips: S.trips ? S.trips.notices : [],
+      tripList: S.trips ? S.trips.trips : [],
+      currencies: S.data ? S.data.currencies : [],
+      kindLabels: tripLib()?.KIND_LABELS ?? {},
+      lib,
+    }) : [];
+    const shown = S.noticeAll ? items : items.slice(0, NOTICE_COLLAPSED);
+    return h("section", { class: "v2-card v2-notices", id: "v2-notices", "aria-labelledby": "v2-notices-title" },
+      h("div", { class: "v2-card-head" },
+        h("h2", { class: "v2-title v2-title--small", id: "v2-notices-title" }, "最近的通知"),
+        items.length > NOTICE_COLLAPSED
+          ? h("button", { type: "button", class: "v2-link", "aria-expanded": String(S.noticeAll), "aria-controls": "v2-notice-list",
+            onclick: () => { S.noticeAll = !S.noticeAll; document.getElementById("v2-notices").replaceWith(renderNotices()); } },
+          S.noticeAll ? "收起" : "看全部")
+          : null),
+      items.length
+        ? h("ul", { class: "v2-notice-list", id: "v2-notice-list" }, ...shown.map((n) => h("li", {},
+          h("span", { class: "v2-notice-when" }, n.when),
+          h("span", { class: "v2-notice-what" }, n.what),
+          h("span", { class: "v2-notice-detail" }, n.detail))))
+        : h("p", { class: "v2-note" }, "還沒有通知。"));
+  }
+
+  function settingsSay(text, tone = "error") {
+    S.settingsStatus = { text, tone };
+    const box = document.getElementById("v2-settings-status");
+    if (box) {
+      box.textContent = text;
+      box.setAttribute("data-tone", tone);
+      box.hidden = false;
+    }
+  }
+
+  async function settingsWrite(run, okText) {
+    const client = window.FxAccount?.client ? window.FxAccount.client() : null;
+    if (!client) return settingsSay("登入已失效，請重新登入");
+    const { error } = await run(client, S.me.userId);
+    if (error) return settingsSay(ruleLib().errorMessage(error));
+    S.settingsStatus = { text: okText, tone: "ok" };
+    S.settingsUi.confirm = null;
+    await window.FxAccount.refresh(); // fx:session → 重畫
+  }
+
+  function emailEditor() {
+    const on = S.me.profile ? S.me.profile.email_enabled !== false : true;
+    const input = h("input", { type: "checkbox", id: "v2-email", role: "switch", checked: on });
+    input.addEventListener("change", () => {
+      if (!input.checked) {
+        input.checked = true; // 確定之前維持開啟
+        S.settingsUi.confirm = "email-off";
+        return redrawSettings();
+      }
+      settingsWrite((client) => window.FxStore.setEmailEnabled(client, sessionUserId(), true),
+        "已開啟 Email 通知。所有提醒會從「等待中」重新開始，不會補寄關閉期間的通知。");
+    });
+    return h("div", { class: "v2-setting" },
+      h("label", { class: "v2-check", for: "v2-email" }, input, h("span", {}, "Email 到價通知")),
+      on ? null : h("p", { class: "v2-note" }, "已關閉。重新開啟後，所有提醒會從「等待中」重新開始，不會補寄關閉期間的通知。"),
+      S.settingsUi.confirm === "email-off"
+        ? h("div", { class: "v2-confirm", role: "alert" },
+          h("p", {}, "關閉後不會再寄任何到價通知，也不會檢查你的提醒。確定要關閉嗎？"),
+          h("div", { class: "v2-actions" },
+            h("button", { type: "button", class: "v2-btn v2-btn--danger", onclick: () =>
+              settingsWrite((client) => window.FxStore.setEmailEnabled(client, sessionUserId(), false), "已關閉 Email 通知。") }, "確定關閉"),
+            h("button", { type: "button", class: "v2-link", onclick: () => { S.settingsUi.confirm = null; redrawSettings(); } }, "取消")))
+        : null);
+  }
+
+  function windowEditor() {
+    const lib = ruleLib();
+    const w = lib.notifyWindow(S.me.profile);
+    const supported = S.me.windowSupported !== false;
+    const select = (id, value, label) => h("select", { id, class: "v2-input", "aria-label": label, disabled: !supported },
+      ...lib.windowOptions().map((t) => h("option", { value: t, selected: t === value }, t)));
+    const start = select("v2-notify-start", w.start, "通知時段開始（台灣時間）");
+    const end = select("v2-notify-end", w.end, "通知時段結束（台灣時間）");
+    const label = h("span", { class: "v2-pill" }, lib.windowLabel(w));
+    const save = h("button", { type: "button", class: "v2-btn", disabled: true }, "儲存時段");
+    const preview = () => {
+      label.textContent = lib.windowLabel({ start: start.value, end: end.value });
+      save.disabled = !supported || (start.value === w.start && end.value === w.end);
+    };
+    start.addEventListener("change", preview);
+    end.addEventListener("change", preview);
+    save.addEventListener("click", () => {
+      const next = { start: start.value, end: end.value };
+      save.disabled = true;
+      settingsWrite((client) => window.FxStore.setNotifyWindow(client, sessionUserId(), next.start, next.end),
+        `已更新通知時段：台灣時間 ${lib.windowLabel(next)}`);
+    });
+    return h("fieldset", { class: "v2-setting v2-window" },
+      h("legend", { class: "v2-field-label" }, "通知時段（台灣時間）"),
+      h("div", { class: "v2-actions" }, field("從", start), field("到", end), label, save),
+      h("p", { class: "v2-note" }, "只在這段時間內寄到價通知（不含結束時間）；到價時不在時段內不會寄，時段開始後的第一次檢查會再判斷一次，不會補寄。開始和結束選一樣 = 全天。"),
+      supported ? null : h("p", { class: "v2-note" }, "通知時段即將開放設定，目前是預設的 08:00–22:00。"));
+  }
+
+  function pushEditor() {
+    if (!window.FxPush || !window.FxPush.section) return null;
+    const lib = ruleLib();
+    const email = S.me.email;
+    return window.FxPush.section({
+      client: window.FxAccount.client(),
+      userId: sessionUserId(),
+      emailOn: S.me.profile ? S.me.profile.email_enabled !== false : true,
+      windowText: lib.windowLabel(lib.notifyWindow(S.me.profile)),
+      say: (text, tone) => settingsSay(text, tone === "error" ? "error" : "ok"),
+      isCurrent: () => S.me.loggedIn && S.me.email === email,
+    });
+  }
+
+  const sessionUserId = () => S.me.userId;
+
+  function redrawSettings() {
+    const old = document.getElementById("v2-settings");
+    if (old) old.replaceWith(renderSettings());
+  }
+
+  function renderSettings() {
+    const lib = ruleLib();
+    if (!lib) return h("section", { class: "v2-card v2-settings", id: "v2-settings", hidden: true });
+    const open = S.settingsUi.open;
+    const status = h("p", { class: "v2-status", id: "v2-settings-status", role: "status", "aria-live": "polite",
+      "data-tone": S.settingsStatus?.tone ?? "ok", hidden: S.settingsStatus ? null : true }, S.settingsStatus?.text ?? "");
+    const summary = h("dl", { class: "v2-settings-summary" },
+      ...settingsSummary(S.me.profile, S.pushOn, lib).map(([k, val]) => h("div", {}, h("dt", {}, k), h("dd", {}, val))));
+    if (S.pushOn === undefined && window.FxPush?.thisDeviceOn) {
+      S.pushOn = null;
+      window.FxPush.thisDeviceOn(window.FxAccount.client()).then((on) => {
+        S.pushOn = on;
+        if (!S.settingsUi.open) redrawSettings();
+      });
+    }
+    return h("section", { class: open ? "v2-card v2-settings is-open" : "v2-card v2-settings", id: "v2-settings",
+      "aria-labelledby": "v2-settings-title" },
+    h("div", { class: "v2-card-head" },
+      h("h2", { class: "v2-title v2-title--small", id: "v2-settings-title" }, "通知設定"),
+      h("button", { type: "button", class: "v2-link", "aria-expanded": String(open), "aria-controls": "v2-settings-body",
+        onclick: () => {
+          S.settingsUi = { open: !open, confirm: null };
+          if (open) S.pushOn = undefined; // 收起時重新讀這台裝置的推播狀態
+          redrawSettings();
+        } }, open ? "完成" : "修改")),
+    status,
+    open
+      ? h("div", { class: "v2-settings-body", id: "v2-settings-body" }, emailEditor(), windowEditor(), pushEditor())
+      : summary);
+  }
+
+  /** 頁尾的「刪除我的帳號」：原地展開，輸入確認文字才能按（和舊版同一個流程、同一段說明） */
+  function deleteAccountPanel() {
+    const lib = ruleLib();
+    const input = h("input", { type: "text", autocomplete: "off", class: "v2-input", "aria-label": "確認文字", placeholder: lib.CONFIRM_TEXT });
+    const go = h("button", { type: "submit", class: "v2-btn v2-btn--danger", disabled: true }, "永久刪除");
+    const msg = h("p", { class: "v2-status", "data-tone": "error", role: "status", "aria-live": "polite" });
+    const relogin = h("button", { type: "button", class: "v2-link", hidden: true, onclick: login }, "重新登入");
+    input.addEventListener("input", () => { go.disabled = !lib.isConfirmed(input.value); });
+    const submit = async (event) => {
+      event.preventDefault();
+      if (!lib.isConfirmed(input.value)) return;
+      go.disabled = true;
+      msg.textContent = "刪除中…";
+      relogin.hidden = true;
+      const result = await window.FxAccount.deleteAccount(input.value);
+      if (result && result.status === 200) {
+        S.flash = "帳號已刪除。你的提醒、通知紀錄和 Email 設定都已經刪除。";
+        S.deleteOpen = false;
+        render();
+        return;
+      }
+      const error = result ? result.error : null;
+      msg.textContent = lib.deleteErrorMessage(error);
+      relogin.hidden = error !== "reauth_required" && error !== "not_logged_in";
+      go.disabled = !lib.isConfirmed(input.value);
+    };
+    return h("form", { class: "v2-card v2-delete", id: "v2-delete", onsubmit: submit, "aria-labelledby": "v2-delete-title" },
+      h("h2", { class: "v2-title v2-title--small v2-danger-text", id: "v2-delete-title" }, "刪除我的帳號"),
+      h("p", {}, "會永久刪除：你的提醒、換匯計畫、通知紀錄、Email 設定。已經寄出的信不會收回。刪除後無法復原。"),
+      h("p", { class: "v2-note" }, "想再使用，用 Google 登入就會建立新帳號。為了安全，需要最近 10 分鐘內登入過。"),
+      field(`請輸入「${lib.CONFIRM_TEXT}」確認`, input),
+      h("div", { class: "v2-actions" }, go, relogin,
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.deleteOpen = false; redrawFooter(); } }, "取消")),
+      msg);
+  }
+
+  function redrawFooter() {
+    const old = document.getElementById("v2-footer");
+    if (old) old.replaceWith(renderFooter());
+  }
+
   // ----- 組合、切換幣別 -----
 
   function render() {
@@ -1280,12 +1541,14 @@
     }
     root.replaceChildren(...[
       renderHeader(),
+      S.flash ? h("p", { class: "v2-flash", role: "status" }, S.flash) : null,
       S.me.loggedIn ? null : renderHero(),
       S.me.loggedIn ? renderTripsSection() : null,
       S.me.loggedIn ? renderRulesSection() : null,
       renderKpis(),
       h("div", { class: "v2-grid" }, renderChartCard(), renderConverter()),
       renderList(),
+      S.me.loggedIn ? h("div", { class: "v2-grid v2-grid--settings" }, renderNotices(), renderSettings()) : null,
       renderFooter()].filter((x) => x !== null));
     S.rendered = true;
     updateConverter();
@@ -1303,7 +1566,13 @@
       S.tripUi = { adding: false, editing: null, recording: null, confirm: null, records: new Set() };
       S.ruleUi = { adding: false, addCode: null, draft: null, editing: null, confirm: null, far: null };
       S.ruleStatus = null;
+      S.noticeAll = false;
+      S.settingsUi = { open: false, confirm: null };
+      S.settingsStatus = null;
+      S.pushOn = undefined;
+      S.deleteOpen = false;
     }
+    if (S.me.loggedIn) S.flash = null;
     if (document.documentElement.getAttribute("data-layout") === "v2" && S.data) render();
     if (S.me.loggedIn && S.trips === null) loadTripsData();
   }
@@ -1340,6 +1609,7 @@
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, converterModel, kpiCodes, listRows, initialCode,
     ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,
+    NOTICE_COLLAPSED, NOTICE_MAX, noticeTime, noticeItems, settingsSummary,
     TRIP_STEP_LABELS, TRIP_NOTE, ADD_TRIP_TEXT, monthDay, tripTitle, tripCardModel, targetOf, formatTarget, targetLine,
   };
   if (typeof module !== "undefined" && module.exports) {

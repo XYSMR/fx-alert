@@ -93,6 +93,15 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 - 驗證、快速選項、回升門檻、錯誤訊息用 `account.js` 的純函式（`FxAccount.lib`），和舊版同一份；寫入經過 `store.js`。
 - A10：快速選項每個表單只記第一次點擊（`quick_target_clicked`），新增成功才記 `alert_saved`；quick_target 關閉時不顯示快速選項。
 
+## 最近的通知、通知設定、刪除帳號（PR 3c）
+
+- 最近的通知：到價通知（`notifications`）和換匯計畫的提醒（`trip_notifications`）合在一起、新的在前；
+  先列 5 筆，「看全部」原地展開到 20 筆。換匯計畫的用語用 `trips.js` 的 `KIND_LABELS`（同一份）。
+- 通知設定：摘要三列（Email、通知時段、這台裝置的推播；web_push 沒開時不列推播）；
+  「修改」原地展開（決定 6）：Email 開關（關閉時原地確認，文字和舊版一樣）、通知時段、推播（沿用 `push.js` 的 `FxPush.section`）。
+- 刪除我的帳號：頁尾紅字，原地展開；輸入確認文字才能按；和舊版共用 `account.js` 的 `runDeleteAccount`。
+  說明多寫了「換匯計畫」（旅程會跟著刪除：`trips.user_id → profiles on delete cascade`）。
+
 ## 之後的待辦
 
 - `flag_changes` 表：用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間（Demo 後）

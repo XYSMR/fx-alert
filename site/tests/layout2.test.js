@@ -334,3 +334,61 @@ test("到價提醒的讀寫經過 store.js、驗證用 account.js 的 lib；差�
   assert.ok(/if \(!recorded\) \{\s*recorded = true;/.test(src));
   assert.ok(src.includes('isOn("quick_target") === true'));
 });
+
+// ---------- 最近的通知、通知設定、刪除帳號（新版面 PR 3c） ----------
+
+const acct = require("../account.js");
+const alib = { formatDec: acct.formatDec, parseDec: acct.parseDec, decimalsOf: acct.decimalsOf,
+  windowLabel: acct.windowLabel, notifyWindow: acct.notifyWindow };
+
+test("noticeTime：台灣時間「12/02 10:05」", () => {
+  assert.equal(v.noticeTime("2026-12-02T02:05:00Z"), "12/02 10:05");
+  assert.equal(v.noticeTime("2026-11-30T15:00:00+00:00"), "11/30 23:00");
+});
+
+test("noticeItems：到價和換匯計畫合在一起、新的在前、最多 20 筆（設計稿 8:240 的文字）", () => {
+  const items = v.noticeItems({
+    rules: [{ sent_at: "2026-11-30T15:00:00Z", currency: "JPY", rate: 0.2101, target: 0.3 }],
+    trips: [{ trip_id: 7, kind: "cheap_far", sent_on: "2026-12-02", sent_at: "2026-12-02T02:05:00Z" }],
+    tripList: [{ id: 7, currency: "KRW" }],
+    currencies: [{ code: "JPY", name: "日圓", rate: "0.2084" }, { code: "KRW", name: "韓元", rate: "0.0269" }],
+    kindLabels: tripLib.KIND_LABELS,
+    lib: alib,
+  });
+  assert.deepEqual(items.map((n) => `${n.when} ${n.what} ${n.detail}`), [
+    "12/02 10:05 換匯計畫・韓元 近 30 天相對低的價格",
+    "11/30 23:00 日圓到價 0.2101（目標 0.3）",
+  ]);
+  const many = Array.from({ length: 30 }, (_, i) => ({ sent_at: new Date(Date.UTC(2026, 10, 1 + i)).toISOString(),
+    currency: "JPY", rate: 0.21, target: 0.2 }));
+  const out = v.noticeItems({ rules: many, currencies: [], lib: alib });
+  assert.equal(out.length, v.NOTICE_MAX);
+  assert.equal(out[0].when.slice(0, 5), "11/30");
+  assert.equal(v.NOTICE_COLLAPSED, 5);
+});
+
+test("noticeItems：旅程已刪除時寫「換匯計畫・旅程」；沒有 sent_at 時只顯示日期", () => {
+  const [n] = v.noticeItems({ trips: [{ trip_id: 9, kind: "final", sent_on: "2026-12-01" }], tripList: [],
+    currencies: [], kindLabels: tripLib.KIND_LABELS, lib: alib });
+  assert.equal(`${n.when} ${n.what} ${n.detail}`, "12/1 換匯計畫・旅程 最後換匯提醒");
+});
+
+test("settingsSummary：設計稿 8:246 的三列；web_push 沒開時不列推播", () => {
+  const p = { email_enabled: true, notify_start: "08:00:00", notify_end: "22:00:00" };
+  assert.deepEqual(v.settingsSummary(p, false, alib),
+    [["Email", "開啟"], ["通知時段", "08:00–22:00（台灣時間）"], ["推播", "這台裝置未開啟"]]);
+  assert.deepEqual(v.settingsSummary({ ...p, email_enabled: false }, true, alib)[0], ["Email", "已關閉"]);
+  assert.equal(v.settingsSummary(p, true, alib)[2][1], "這台裝置已開啟");
+  assert.equal(v.settingsSummary(p, null, alib).length, 2);
+});
+
+test("通知設定和刪除帳號：寫入經過 store.js、推播沿用 FxPush.section、刪除用 account.js 的同一個流程", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  for (const f of ["setEmailEnabled", "setNotifyWindow"]) assert.ok(src.includes(`FxStore.${f}(`), f);
+  assert.ok(src.includes("FxPush.section("));
+  assert.ok(src.includes("FxAccount.deleteAccount("));
+  assert.ok(src.includes("lib.isConfirmed("), "要輸入確認文字才能刪除");
+  assert.ok(src.includes("關閉後不會再寄任何到價通知，也不會檢查你的提醒。確定要關閉嗎？"), "和舊版同一段確認文字");
+  const acctSrc = fs.readFileSync(path.join(__dirname, "..", "account.js"), "utf8");
+  assert.ok(acctSrc.includes("await runDeleteAccount(input.value)"), "舊版也改用同一個刪除流程");
+});

@@ -468,9 +468,12 @@ function announceSession() {
     detail: s
       ? {
           loggedIn: true,
+          userId: s.user.id,
           email: s.user.email ?? "",
           rules: state.rules,
           profile: state.profile,
+          notifications: state.notifications,
+          windowSupported,
           tripPlan: window.FxFlags ? window.FxFlags.isOn("trip_plan") === true : true,
         }
       : { loggedIn: false },
@@ -773,6 +776,25 @@ function openAddRule(code) {
   focus.focus({ preventScroll: true });
 }
 
+/**
+ * 刪除帳號（舊版和新版面共用）：呼叫 Edge Function；成功就只在這台裝置登出，顯示完成訊息。
+ * 回傳 { status, error }（error：reauth_required 等，給 deleteErrorMessage）。
+ */
+async function runDeleteAccount(confirmText) {
+  const result = await window.FxStore.deleteAccount({
+    url: config.url, key: config.key, accessToken: state.session.access_token, confirm: confirmText,
+  });
+  if (result.status === 200) {
+    loggingOut = true;
+    await client.auth.signOut({ scope: "local" });
+    loggingOut = false;
+    state.session = null;
+    notice("帳號已刪除。你的提醒、通知紀錄和 Email 設定都已經刪除。");
+    await refresh();
+  }
+  return result;
+}
+
 function deleteSection() {
   const input = h("input", {
     type: "text", autocomplete: "off", "aria-label": "確認文字", placeholder: CONFIRM_TEXT,
@@ -790,18 +812,8 @@ function deleteSection() {
     go.disabled = true;
     msg.textContent = "刪除中…";
     relogin.hidden = true;
-    const { status, error } = await window.FxStore.deleteAccount({
-      url: config.url, key: config.key, accessToken: state.session.access_token, confirm: input.value,
-    });
-    if (status === 200) {
-      loggingOut = true;
-      await client.auth.signOut({ scope: "local" });
-      loggingOut = false;
-      state.session = null;
-      notice("帳號已刪除。你的提醒、通知紀錄和 Email 設定都已經刪除。");
-      await refresh();
-      return;
-    }
+    const { status, error } = await runDeleteAccount(input.value);
+    if (status === 200) return;
     msg.textContent = deleteErrorMessage(error);
     relogin.hidden = error !== "reauth_required" && error !== "not_logged_in";
     go.disabled = !isConfirmed(input.value);
@@ -926,9 +938,12 @@ if (typeof module !== "undefined" && module.exports) {
     /** 新版面改了資料後，讓舊版和試算、卡片的個人資料重新讀一次 */
     refresh: () => (client ? refresh() : undefined),
     /** 新版面共用的純函式（目標價驗證、快速選項、回升門檻、錯誤訊息），和舊版是同一份 */
+    /** 刪除帳號（和舊版同一個流程）：只有登入中才會送出 */
+    deleteAccount: (confirmText) => (client && state.session ? runDeleteAccount(confirmText) : undefined),
     lib: Object.freeze({
-      parseDec, formatPrice, decimalsOf, validateTarget, validateBuffer, farFromRateMessage,
+      parseDec, formatDec, formatPrice, decimalsOf, validateTarget, validateBuffer, farFromRateMessage,
       addOptions, defaultAddCode, suggestTarget, quickTargets, tickHint, distancePct, rearmText, errorMessage,
+      windowOptions, notifyWindow, windowLabel, CONFIRM_TEXT, isConfirmed, deleteErrorMessage,
     }),
   };
 }

@@ -216,7 +216,8 @@ test("新增訂閱只透過 save_push_subscription（資料庫檢查 flag），�
 
 test("沒有讀取加密金鑰或 user_id（使用者沒有這些欄位的權限）", () => {
   const selects = [...SRC.matchAll(/\.select\("([^"]+)"\)/g)].map((m) => m[1]);
-  assert.deepEqual(selects, ["id,endpoint,label,created_at,last_success_at"]);
+  // 第二個是新版面「通知設定」摘要的 thisDeviceOn：只讀 id（PR 3c）
+  assert.deepEqual(selects, ["id,endpoint,label,created_at,last_success_at", "id"]);
 });
 
 test("瀏覽器裡只往全域放 FxPush；web_push 沒開時不顯示區塊", () => {
@@ -227,8 +228,9 @@ test("瀏覽器裡只往全域放 FxPush；web_push 沒開時不顯示區塊", (
   vm.runInContext(SRC, sandbox);
   const added = Object.keys(sandbox).filter((k) => !before.has(k));
   assert.deepEqual(added, ["FxPush"]);
-  assert.deepEqual(Object.keys(sandbox.FxPush).sort(), ["forgetThisDevice", "section"]);
+  assert.deepEqual(Object.keys(sandbox.FxPush).sort(), ["forgetThisDevice", "section", "thisDeviceOn"]);
   assert.equal(sandbox.FxPush.section({}), null);
+  return sandbox.FxPush.thisDeviceOn({}).then((on) => assert.equal(on, null, "web_push 沒開時不讀"));
 });
 
 test("index.html：push.js 在 account.js 之前載入", () => {

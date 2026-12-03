@@ -164,7 +164,7 @@ test("loadTrips：三個查詢和以前一樣，失敗時丟出錯誤", async ()
       ["order", "departure"]],
     [["from", "trip_exchanges"], ["select", "id,trip_id,amount,rate,exchanged_on"],
       ["order", "exchanged_on", { ascending: false }]],
-    [["from", "trip_notifications"], ["select", "trip_id,kind,sent_on,rate,rank,window_days"],
+    [["from", "trip_notifications"], ["select", "trip_id,kind,sent_on,sent_at,rate,rank,window_days"],
       ["order", "sent_at", { ascending: false }], ["limit", 100]],
   ]);
   const err = { code: "42P01" };

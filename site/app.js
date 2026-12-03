@@ -922,6 +922,10 @@ function selectCurrency(code) {
   $("currency").value = code;
   saveCurrency(code);
   if (location.hash.replace(/^#/, "") !== code) history.replaceState(null, "", `#${code}`);
+  if (showingNewLayout()) {
+    renderPending = true;
+    return;
+  }
   renderSelected();
 }
 
@@ -957,12 +961,36 @@ function askAddRule(code) {
   document.dispatchEvent(new CustomEvent("fx:add-rule", { detail: { code } }));
 }
 
+/**
+ * 新版面（<html data-layout="v2">）顯示時，舊版的畫面看不到：只記住資料，不畫幣別選單、卡片、試算和走勢圖
+ * （省下另一張看不到的走勢圖和整份 DOM；PR B，2026-12-04 Lighthouse）。
+ * 切回舊版（kill switch、?layout=v1、新版載入失敗）時 layout.js 會發 fx:layout，這時再補畫。
+ * 只影響畫面：登入流程（FxAccount.start）、A10 事件（account.js、trips.js、layout2.js 記錄）都不經過這裡。
+ */
+function showingNewLayout(root = document.documentElement) {
+  return root.getAttribute("data-layout") === "v2";
+}
+
+let renderPending = false;
+
 /** 依目前的幣別資料重畫（登入／登出、修改目標價後都會呼叫） */
 function renderCurrencies(currencies) {
   currentList = currencies;
+  if (showingNewLayout()) {
+    renderPending = true; // 切回舊版時再畫
+    return;
+  }
+  renderPending = false;
   selectedCode = pickCurrency(currencies, selectedCode ? `#${selectedCode}` : location.hash, loadSavedCurrency());
   renderPicker();
   renderSelected();
+}
+
+// 切回舊版：補畫新版顯示期間沒畫的部分（Node 測試裡沒有 document，不掛）
+if (typeof document !== "undefined") {
+  document.addEventListener("fx:layout", (e) => {
+    if (e.detail && e.detail.layout === "v1" && renderPending) renderCurrencies(currentList);
+  });
 }
 
 async function main() {
@@ -1040,7 +1068,7 @@ if (typeof module !== "undefined" && module.exports) {
     checkStatusRecord, fallbackLastCheck, statusRecord, fetchCheckStatus,
     toMinutes, inCheckHours, nextCheck, isStale, statusLine, parseAmount, converterView,
     yRange, formatChange, periodChange, historyWindow, timeTicks, tickLabel,
-    markerIndexes, chartSummary, bootPlan, publicCurrencies,
+    markerIndexes, chartSummary, bootPlan, publicCurrencies, showingNewLayout,
   };
 } else {
   window.FxApp = { formatTime, scheduleHint: () => scheduleHint };

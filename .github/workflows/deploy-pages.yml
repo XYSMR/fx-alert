@@ -65,6 +65,9 @@ jobs:
       - name: Build data.json
         env:
           AUTH_ENABLED: ${{ vars.AUTH_ENABLED }}
+          # V1：用公開的 publishable key 讀 new_layout 是不是對所有人開啟（訪客也用新版）
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ "${AUTH_ENABLED,,}" = "true" ]; then
             python -m fx_alert build-site --out site/data.json --public

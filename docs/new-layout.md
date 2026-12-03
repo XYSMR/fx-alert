@@ -119,6 +119,13 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 
 新版面的 PR 都已完成（#67～#76）。這一節是開放的順序、每一步的檢查、出問題怎麼切回舊版，以及最後怎麼移除舊版。
 
+### 2026-12-03 晚上 PM 改變決定：提前全部開放
+
+雲端運算課的期末報告 12/10 要上台，要用新版展示，所以**提前全部開放**（登入的人＋訪客），
+不等 12/16，跳過 12/12 檢查點和階段 1（beta）。PM 知道會影響 A10 實驗的數字（報表處理另外決定）。
+順序：V1（本 PR）合併、部署 → 正式專案 `rollout = 100`（SQL 先截圖確認）→ 驗證訪客、登入都是新版。
+下面原本的階段表保留做紀錄；kill switch 和 `?layout=v1` 照常可用。
+
 ### PM 的決定（2026-12-03）
 
 | # | 問題 | 決定 |
@@ -153,7 +160,7 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 | PR | 內容 | 什麼時候合併 |
 |---|---|---|
 | **V2** | 網址參數 `?layout=v1`：打開就用舊版，並忘掉這台裝置記住的新版（之後登入照 flag 判斷）；有測試 | **12/12 檢查點之前**（kill switch 的補強，階段 1 開始前就要有）——本 PR |
-| **V1** | `build-site` 把「new_layout 對所有人開啟」（`enabled = true` 且 `rollout = 100`）寫進 `data.json` 的公開欄位；`layout.js` 讀到就讓訪客也用新版；關掉時訪客下一次產生網站資料後回到舊版；公開欄位不含任何個人資料；有測試 | 階段 2 之後、階段 3 之前 |
+| **V1** | `build-site` 把「new_layout 對所有人開啟」（`enabled = true` 且 `rollout = 100`）寫進 `data.json` 的公開欄位；`layout.js` 讀到就讓訪客也用新版；關掉時訪客下一次產生網站資料後回到舊版；公開欄位不含任何個人資料；有測試 | ~~階段 2 之後、階段 3 之前~~ 提前到 2026-12-03（見上方） |
 
 ### 1. 12/12 檢查點（全部打勾才進階段 1）
 
@@ -196,6 +203,11 @@ returning flag, enabled, rollout, allowed_roles, updated_at;
 ```
 
 階段 3 不另外下 SQL：V1 合併後，`enabled = true` 且 `rollout = 100` 時訪客就會看到新版（下一次產生網站資料後）。
+
+V1 的實作：deploy-pages 的「Build data.json」用**公開的** `SUPABASE_PUBLISHABLE_KEY` 讀 `feature_flags`
+（表本來就開放 anon 讀取），由 `src/fx_alert/public_flags.py` 算出 `data.json` 的 `public_flags.new_layout`（只有布林值）。
+讀不到一律 `false`（訪客維持舊版）。前端 `layout.js` 讀到 `true` 就讓訪客用新版，並記在這台裝置（`fx-layout-public`），
+下次打開在 `<head>` 就決定，不先閃出舊版；第一次打開的訪客會先看到舊版一下才換成新版。
 
 ### 3. 出問題時怎麼馬上切回舊版
 

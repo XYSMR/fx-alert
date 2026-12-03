@@ -1,7 +1,8 @@
 // 新版面（Figma v2）的開關：決定這台裝置用舊版（v1）還是新版（v2）。設計見 docs/new-layout.md。
 //
 // - 登入時：照 new_layout flag（資料庫判斷，現在只開給 admin）。flag 開啟就記在這台裝置上。
-// - 登出（訪客）時：這台裝置之前記住要用新版，就用新版。flag 沒辦法判斷訪客，所以用這個方式只對你的裝置開。
+// - 登出（訪客）時：這台裝置之前記住要用新版，或 data.json 的 public_flags.new_layout（V1：new_layout
+//   enabled 且 rollout = 100，deploy-pages 產生）是 true，就用新版。
 // - 登入後 flag 是關的：忘掉這台裝置的紀錄，回到舊版（kill switch 也會在下次登入時生效）。
 // - 新版的畫面（layout2.js）還沒載入時用舊版：不會出現空白頁。
 //   例外：這台裝置一打開就記住新版時，先顯示新版的「讀取中…」等它載入，不先閃出舊版
@@ -14,13 +15,33 @@
 
 (function () {
   const STORAGE_KEY = "fx-layout";
+  // V1：data.json 的 public_flags.new_layout（對所有人開啟，訪客也用新版）。存在這台裝置，下次一打開就不閃舊版
+  const PUBLIC_KEY = "fx-layout-public";
   const V1 = "v1";
   const V2 = "v2";
 
   /** 要用哪個版面（純函式） */
-  function decideLayout({ loggedIn, flagOn, remembered }) {
+  function decideLayout({ loggedIn, flagOn, remembered, publicOn = false }) {
     if (loggedIn) return flagOn ? V2 : V1;
-    return remembered ? V2 : V1;
+    return remembered || publicOn ? V2 : V1;
+  }
+
+  /** 上次 data.json 說的公開開關（讀不到當作關閉） */
+  function readPublic(storage) {
+    try {
+      return storage.getItem(PUBLIC_KEY) === V2;
+    } catch {
+      return false;
+    }
+  }
+
+  function writePublic(storage, on) {
+    try {
+      if (on) storage.setItem(PUBLIC_KEY, V2);
+      else storage.removeItem(PUBLIC_KEY);
+    } catch {
+      // 忽略
+    }
   }
 
   /** 網址是不是要求退回舊版（?layout=v1）；其他值、沒有參數都是 false */
@@ -76,7 +97,9 @@
   function start(win) {
     const forced = forcedOldLayout(win.location && win.location.search);
     if (forced) writeRemembered(win.localStorage, false); // ?layout=v1：忘掉這台裝置記住的新版
-    wanted = forced ? V1 : decideLayout({ loggedIn: false, flagOn: false, remembered: readRemembered(win.localStorage) });
+    const state = { loggedIn: false, flagOn: false, publicOn: readPublic(win.localStorage) };
+    const decide = () => decideLayout({ ...state, remembered: readRemembered(win.localStorage) });
+    wanted = forced ? V1 : decide();
     waiting = wanted === V2;
     apply(win);
     if (waiting && win.addEventListener) {
@@ -92,12 +115,25 @@
       const { loggedIn, flags } = event.detail || {};
       const flagOn = Boolean(flags && flags.new_layout);
       if (loggedIn) writeRemembered(win.localStorage, flagOn);
-      wanted = decideLayout({ loggedIn: Boolean(loggedIn), flagOn, remembered: readRemembered(win.localStorage) });
+      state.loggedIn = Boolean(loggedIn);
+      state.flagOn = flagOn;
+      wanted = decide();
+      apply(win);
+    });
+    // V1：data.json 的公開開關（訪客）。關掉（kill switch）時，下一次產生網站資料後訪客回到舊版
+    win.document.addEventListener("fx:data", (event) => {
+      const data = event.detail && event.detail.data;
+      const publicOn = Boolean(data && data.public_flags && data.public_flags.new_layout === true);
+      writePublic(win.localStorage, publicOn);
+      if (forced || publicOn === state.publicOn) return;
+      state.publicOn = publicOn;
+      wanted = decide();
+      if (wanted === V1) waiting = false;
       apply(win);
     });
   }
 
-  const exported = { STORAGE_KEY, decideLayout, forcedOldLayout, readRemembered, writeRemembered, effectiveLayout };
+  const exported = { STORAGE_KEY, PUBLIC_KEY, readPublic, writePublic, decideLayout, forcedOldLayout, readRemembered, writeRemembered, effectiveLayout };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   } else {

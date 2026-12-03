@@ -528,3 +528,25 @@ def test_write_data_json_writes_daily_files(cfg, tmp_path):
     assert jpy["start"] == "2025-11-17" and jpy["v"][0] == 2051 and daily_problems(jpy) == []
     assert written["currencies"][0]["day_change_pct"] == -2.98
     assert public_problems(written) == []
+
+
+def test_public_data_has_public_flags_booleans_only(cfg):
+    """V1：公開版 data.json 只放布林值的 public_flags；沒傳就是空的（訪客維持舊版）。"""
+    seed(cfg)
+    on = build_data(
+        cfg,
+        cfg.data_dir,
+        now=NOW,
+        repo="XYSMR/fx-alert",
+        public=True,
+        public_flags={"new_layout": True},
+    )
+    assert on["public_flags"] == {"new_layout": True}
+    assert public_problems(on) == []
+    none = build_data(cfg, cfg.data_dir, now=NOW, repo="XYSMR/fx-alert", public=True)
+    assert none["public_flags"] == {}
+    full = build_data(
+        cfg, cfg.data_dir, now=NOW, repo="XYSMR/fx-alert", public_flags={"new_layout": True}
+    )
+    assert "public_flags" not in full, "單人版不輸出"
+    assert public_problems({**on, "public_flags": {"new_layout": "yes"}}) == ["public_flags"]

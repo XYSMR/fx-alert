@@ -8,8 +8,11 @@
     剛好是 16:05 那次檢查抓到的；取「台灣時間 16:00–16:10 之間最後一份」當收盤價。
     和兆豐官方收盤比對（11/09–11/16 的日圓、韓元）：12 天裡 10 天一致，2 天差 1 個報價單位。
 
-營業日：有收盤價的日子就是兆豐的營業日（週末、國定假日兆豐不會在 16:00 掛新牌告）。
-這只能判斷「過去」；未來的營業日（例如出發前最後一個營業日）另外處理（見換匯計畫的規則）。
+營業日：用既有的營業日曆（bizdays.py，seed/tw_bank_calendar.csv）判斷，**不**用「那天有沒有收盤價」推斷。
+兆豐週末也會掛新牌告（每 30 分鐘左右一份，週六、週日 16:00–16:10 也有），所以我們自己算的收盤價
+只保留營業日；週末、國定假日、颱風停班那天的 16:0x 牌告不算收盤價。
+收盤價、30 天以上的走勢、近 30 天第幾低（recent_stats）、較前一營業日都只看營業日；
+7 天走勢用的是每 30 分鐘的牌告（history/），週末照常顯示。
 
     python -m fx_alert.daily compare [--data-dir data]   # 我們的收盤 vs 兆豐官方（重疊的日子）
 """
@@ -24,6 +27,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
 
+from fx_alert.bizdays import Calendar, load_calendar
 from fx_alert.config import TAIPEI
 from fx_alert.history import Quote, read_quotes
 from fx_alert.paths import repo_file
@@ -60,8 +64,18 @@ def derive_closes(quotes: list[Quote]) -> Closes:
     return out
 
 
-def daily_closes(data_dir: Path, *, seed_path: Path = SEED_PATH, until: datetime) -> Closes:
-    """兆豐官方（seed）＋ seed 之後我們自己算的收盤價。同一天兩邊都有時用兆豐官方的。"""
+def daily_closes(
+    data_dir: Path,
+    *,
+    seed_path: Path = SEED_PATH,
+    until: datetime,
+    calendar: Calendar | None = None,
+) -> Closes:
+    """兆豐官方（seed）＋ seed 之後我們自己算的收盤價。同一天兩邊都有時用兆豐官方的。
+
+    我們自己算的只留營業日曆上的營業日（兆豐週末也會更新牌告，那一份不算收盤價）。
+    """
+    cal = calendar if calendar is not None else load_calendar()
     seed = read_seed(seed_path)
     seed_end = max((d for days in seed.values() for d in days), default=None)
     since = (
@@ -74,7 +88,8 @@ def daily_closes(data_dir: Path, *, seed_path: Path = SEED_PATH, until: datetime
     for code, days in derived.items():
         merged = out.setdefault(code, {})
         for d, v in days.items():
-            merged.setdefault(d, v)
+            if cal.is_business_day(d):
+                merged.setdefault(d, v)
     return out
 
 
@@ -110,9 +125,12 @@ def recent_stats(
     )
 
 
-def business_days(closes: Closes) -> set[date]:
-    """有收盤價的日子 = 兆豐的營業日（過去）。用美元判斷（每個營業日都有）。"""
-    return set(closes.get("USD", {}))
+def official_close_days(seed: Closes) -> set[date]:
+    """兆豐官方資料（seed）有收盤價的日子（用美元，每個營業日都有）。
+
+    只用來核對營業日曆（tests/test_bizdays.py）；判斷營業日請用 bizdays.Calendar。
+    """
+    return set(seed.get("USD", {}))
 
 
 # ---------- 比對工具 ----------

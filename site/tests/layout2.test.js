@@ -96,14 +96,48 @@ test("sparkPoints：寬 80、高 28，最高點在上、最低點在下；資料
 
 // ---------- 走勢圖 ----------
 
-test("seriesForRange：7 天、30 天用 history，只留區間內的點", () => {
+test("seriesForRange：7 天用每 30 分鐘的牌告（history），只留區間內的點", () => {
   const history = [
-    [new Date(NOW - 40 * DAY).toISOString(), "0.2000"],
-    [new Date(NOW - 20 * DAY).toISOString(), "0.2100"],
+    [new Date(NOW - 8 * DAY).toISOString(), "0.2000"],
+    [new Date(NOW - 5 * DAY).toISOString(), "0.2100"],
     [new Date(NOW - 2 * DAY).toISOString(), "0.2090"],
   ];
-  assert.equal(v.seriesForRange("30d", { history }, NOW).length, 2);
-  assert.equal(v.seriesForRange("7d", { history }, NOW).length, 1);
+  assert.equal(v.seriesForRange("7d", { history }, NOW).length, 2);
+});
+
+test("RANGES：7 天用牌告，30 天以上用每日收盤價（決定：30 天以上看收盤價）", () => {
+  assert.deepEqual(v.RANGES.map((r) => [r.key, r.source]),
+    [["7d", "history"], ["30d", "daily"], ["90d", "daily"], ["1y", "daily"]]);
+});
+
+test("seriesForRange：30 天用收盤價＋現價", () => {
+  const daily = [["2026-10-30", "0.2000"], ["2026-11-04", "0.2050"], ["2026-12-02", "0.2089"]];
+  const pts = v.seriesForRange("30d", { daily, rate: "0.2091", rateAt: "2026-12-03T10:30:00+08:00" }, NOW);
+  assert.deepEqual(pts.map((p) => p.v), [0.205, 0.2089, 0.2091]);
+});
+
+test("insertGaps：牌告相隔超過 3 小時、收盤價相隔超過 4 天就斷開；週末（3 天）不斷", () => {
+  const H = 3600 * 1000;
+  const hist = [{ t: 0, v: 1 }, { t: 0.5 * H, v: 2 }, { t: 4 * H, v: 3 }];
+  const g = v.insertGaps(hist, v.GAP_MS.history);
+  assert.deepEqual(g.map((p) => p.v), [1, 2, null, 3]);
+  const day = (iso) => ({ t: Date.parse(`${iso}T16:00:00+08:00`), v: 1 });
+  const weekend = [day("2026-11-06"), day("2026-11-09")]; // 週五 → 週一
+  assert.equal(v.insertGaps(weekend, v.GAP_MS.daily).length, 2);
+  const missing = [day("2026-11-06"), day("2026-11-12")]; // 漏了好幾個營業日
+  assert.deepEqual(v.insertGaps(missing, v.GAP_MS.daily).map((p) => p.v), [1, null, 1]);
+});
+
+test("rangeChangePct：第一點到最後一點，略過斷開的空值；點不夠時 null", () => {
+  assert.equal(v.rangeChangePct([{ v: 0.2 }, { v: null }, { v: 0.21 }]).toFixed(2), "5.00");
+  assert.equal(v.rangeChangePct([{ v: 0.2 }]), null);
+});
+
+test("全部幣別的 30 天變動和走勢圖標題用同一份資料、同一個函式", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('rangeChangePct(seriesForRange("30d"'), "列表從收盤價算");
+  assert.ok(!src.includes("formatChange(c.change_pct)"), "不再用 data.json 的 change_pct（那是牌告算的）");
+  assert.ok(src.includes("rangeChangePct(points)"), "標題也用 rangeChangePct");
 });
 
 test("seriesForRange：90 天、1 年用每日收盤價，今天還沒收盤時補上現價", () => {
@@ -168,4 +202,87 @@ test("首頁：新版容器在、layout2.js 在 app.js 之前（才收得到 fx:
   assert.ok(html.includes('<main class="v2" id="v2"'));
   assert.ok(html.indexOf('src="layout2.js"') < html.indexOf('src="app.js"'));
   assert.ok(html.indexOf('src="layout.js"') < html.indexOf('src="layout2.js"'));
+});
+
+// ---------- 登入版（新版面 PR 3a） ----------
+
+const tripLib = require("../trips.js");
+const cal = tripLib.makeCalendar(null);
+
+test("monthDay、tripTitle：「1/17」、「釜山之旅・韓元」，沒取名只有幣別", () => {
+  assert.equal(v.monthDay("2027-01-17"), "1/17");
+  assert.equal(v.tripTitle({ name: "釜山之旅" }, "韓元"), "釜山之旅・韓元");
+  assert.equal(v.tripTitle({ name: null }, "韓元"), "韓元");
+});
+
+const TRIP = { id: 1, currency: "KRW", departure: "2027-01-17", amount: "300000.00", name: "釜山之旅",
+  created_at: "2026-11-20T10:00:00+08:00", exchanged: "150000.00" };
+
+test("tripCardModel：設計稿 8:105 的旅程卡（出發日、已換、比例、還剩約多少台幣、下一封提醒）", () => {
+  const m = v.tripCardModel(TRIP, { today: "2026-12-03", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(m.title, "釜山之旅・韓元");
+  assert.equal(m.sub, "1/17 出發・距離出發 45 天");
+  assert.equal(m.exchanged, "150,000");
+  assert.equal(m.amountLine, "/ 300,000 韓元已換");
+  assert.equal(m.pct, 50);
+  assert.equal(m.pctText, "50%");
+  assert.equal(m.remainingLine, "還剩約 3,960 台幣（現價 0.0264）");
+  const sch = tripLib.schedule("2027-01-17", cal);
+  assert.equal(m.next, [
+    `${v.monthDay(sch.nearOn)} 可以考慮分批換的提醒`,
+    `${v.monthDay(sch.finalOn)} 最後換匯提醒`,
+    `${v.monthDay(sch.lastCall)} 出發前提醒`,
+  ].join("・"));
+});
+
+test("tripCardModel：已過的提醒日不列、今天的標「（今天）」；換完或出發後沒有下一封提醒", () => {
+  const sch = tripLib.schedule("2027-01-17", cal);
+  const today = v.tripCardModel(TRIP, { today: sch.finalOn, cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.ok(today.next.startsWith(`${v.monthDay(sch.finalOn)}（今天） 最後換匯提醒`));
+  assert.ok(!today.next.includes("分批"));
+  const done = v.tripCardModel({ ...TRIP, exchanged: "300000.00" }, { today: "2026-12-03", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(done.next, null);
+  assert.equal(done.remainingLine, "已經換完");
+  const gone = v.tripCardModel(TRIP, { today: "2027-01-20", cal, currency: { name: "韓元", rate: "0.0264" }, lib: tripLib });
+  assert.equal(gone.sub, "1/17 出發・已出發");
+  assert.equal(gone.next, null);
+});
+
+test("tripCardModel：沒有現價時改說還剩多少外幣", () => {
+  const m = v.tripCardModel(TRIP, { today: "2026-12-03", cal, currency: { name: "韓元", rate: null }, lib: tripLib });
+  assert.equal(m.remainingLine, "還剩 150,000 韓元");
+});
+
+test("targetOf：只算啟用中的提醒", () => {
+  const rules = [{ currency: "JPY", target: "0.2050", enabled: true }, { currency: "USD", target: "30", enabled: false }];
+  assert.equal(v.targetOf(rules, "JPY"), 0.205);
+  assert.equal(v.targetOf(rules, "USD"), null);
+  assert.equal(v.targetOf(rules, "EUR"), null);
+  assert.equal(v.targetOf(undefined, "JPY"), null);
+});
+
+test("targetLine：設計稿的數字；現價已在目標以下時只說事實；沒有目標或金額時不顯示", () => {
+  assert.equal(v.targetLine(10000, "0.2090", 0.205, "日圓"), "等到你的目標 0.2050：約 48,780 日圓（多約 933 日圓）");
+  assert.equal(v.targetLine(10000, "0.2084", 0.21, "日圓"), "你的目標 0.2100：約 47,619 日圓（現價已在目標以下）");
+  assert.equal(v.targetLine(10000, "0.2084", null, "日圓"), null);
+  assert.equal(v.targetLine(null, "0.2084", 0.205, "日圓"), null);
+  assert.equal(v.formatTarget(30, "33.2900"), "30.0000");
+});
+
+test("登入版的文字沒有不該用的字，旅程區塊附上「僅供參考，不保證未來匯率走勢」", () => {
+  for (const text of [v.TRIP_NOTE, v.ADD_TRIP_TEXT, ...v.TRIP_STEP_LABELS,
+    v.targetLine(10000, "0.2090", 0.205, "日圓"), v.targetLine(10000, "0.2084", 0.21, "日圓")]) {
+    for (const w of FORBIDDEN) assert.ok(!text.includes(w), `${text} 出現「${w}」`);
+  }
+  assert.ok(v.TRIP_NOTE.includes("僅供參考，不保證未來匯率走勢"));
+});
+
+test("旅程的讀寫都經過 store.js，提醒日期和驗證用 trips.js 的同一份 lib；刪除不跳瀏覽器視窗", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!/\.from\(/.test(src), "不自己送查詢");
+  for (const f of ["loadTrips", "createTrip", "addExchange", "deleteExchange", "updateTrip", "deleteTrip"]) {
+    assert.ok(src.includes(`FxStore.${f}(`), f);
+  }
+  assert.ok(!/\b(confirm|alert)\(/.test(src), "刪除在原地確認");
+  assert.ok(src.includes('record("trip_created", "trip_plan")'), "A10：建立旅程成功時記錄");
 });

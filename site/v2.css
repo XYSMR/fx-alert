@@ -43,13 +43,22 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
 /* ---------- 國旗徽章：flags/XXX.svg（flag-icons，MIT） ---------- */
 .v2-flag {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   overflow: hidden;
   flex: none;
   background: var(--blue-bg);
+}
+/* 外框畫在國旗「上面」：白色為主的國旗（新加坡下半、日本、韓國）才不會和白色卡片融在一起，看起來像被切掉 */
+.v2-flag::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
   box-shadow: inset 0 0 0 1px var(--border);
+  pointer-events: none;
 }
 .v2-flag img { display: block; width: 36px; height: 36px; }
 
@@ -263,3 +272,95 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-footer-links { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
 .v2-footer .v2-link { font-size: 13px; }
 .v2-install-help { margin: 0; }
+
+/* =====================================================================
+ * 登入版・桌機（新版面 PR 3a）：設計稿 8:105
+ * ===================================================================== */
+
+/* ---------- 頁首帳號 ---------- */
+.v2-who { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--muted); }
+
+/* ---------- 區塊標題 ---------- */
+.v2-section-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.v2-section-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--text); }
+.v2-trips { display: flex; flex-direction: column; gap: 16px; }
+.v2-trips .v2-note { margin: 0; }
+
+/* ---------- 旅程卡 ---------- */
+.v2-trip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.v2-trip-grid--one { grid-template-columns: minmax(0, 1fr) 330px; }
+.v2-trip { display: flex; flex-direction: column; gap: 12px; }
+.v2-trip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.v2-trip-head .v2-sub { margin: 2px 0 0; font-size: 13px; }
+.v2-trip-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text); }
+.v2-trip-amount { display: flex; align-items: baseline; gap: 6px; margin: 0; }
+.v2-trip-big { font-size: 28px; font-weight: 700; color: var(--text); }
+.v2-progress { position: relative; height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; }
+.v2-progress-bar { height: 100%; border-radius: 4px; background: var(--blue); }
+.v2-trip-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.v2-trip-meta .v2-sub { margin: 0; font-size: 13px; }
+.v2-trip-pct { font-weight: 700; color: var(--blue); }
+.v2-trip-next { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--blue-bg); }
+.v2-trip-next p { margin: 0; font-size: 13px; color: var(--text); }
+.v2-trip-next .v2-trip-next-label { font-size: 12px; font-weight: 700; color: var(--blue); }
+.v2-trip-records summary { cursor: pointer; font-size: 13px; }
+.v2-records { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-records li { display: grid; grid-template-columns: 60px 1fr 80px auto; gap: 8px; align-items: center; font-size: 13px; }
+.v2-records .v2-confirm { grid-column: 1 / -1; }
+
+/* 新增旅程（虛線卡） */
+.v2-trip-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px 22px;
+  border: 2px dashed var(--border);
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+.v2-trip-add:hover { border-color: var(--blue); }
+.v2-trip-add:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.v2-trip-add-plus { font-size: 30px; font-weight: 700; line-height: 1; color: var(--blue); }
+.v2-trip-add-title { font-size: 16px; font-weight: 700; color: var(--blue); }
+.v2-trip-add-text { font-size: 13px; color: var(--muted); }
+.v2-trip-full { align-self: center; text-align: center; }
+
+/* ---------- 表單（原地展開） ---------- */
+.v2-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.v2-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.v2-field-label { font-size: 12px; color: var(--muted); }
+.v2-input {
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.v2-input:focus-visible { outline: 3px solid var(--text); outline-offset: 1px; }
+.v2-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.v2-trip-edit, .v2-trip-exchange { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 10px; background: var(--bg); }
+.v2-trip-edit .v2-note { margin: 0; }
+.v2-trip-preview p, .v2-trip-preview ul { margin: 0; }
+.v2-trip-preview ul { padding-left: 18px; }
+
+/* 刪除：原地確認（紅色只用在危險操作，不用在漲跌） */
+.v2-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--red); border-radius: 10px; background: var(--surface); }
+.v2-confirm p { margin: 0; font-size: 13px; color: var(--text); }
+.v2-btn--danger { background: var(--red); }
+.v2-link--danger { color: var(--red); }
+
+/* 操作結果 */
+.v2-status { margin: 0; font-size: 13px; font-weight: 500; }
+.v2-status[data-tone="ok"] { color: var(--green); }
+.v2-status[data-tone="error"] { color: var(--red); }
+
+/* ---------- 試算：等到你的目標 ---------- */
+.v2-conv-target { margin: 0; font-size: 13px; font-weight: 700; line-height: 1.5; color: var(--orange); }

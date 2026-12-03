@@ -11,6 +11,7 @@ data/
 # 由 build-site 產生，部署時才建立
 site/data.json
 site/history/
+site/daily/
 site/config.js
 
 # 手機推播的 VAPID 私鑰（scripts/vapid_keygen.js），不能進 git

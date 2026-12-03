@@ -178,7 +178,10 @@ test("瀏覽器裡只往全域放 FxTrips（不會和 app.js 的 parseAmount 等
   vm.runInContext(src, sandbox);
   const added = Object.keys(sandbox).filter((k) => !before.has(k));
   assert.deepEqual(added, ["FxTrips"]);
-  assert.deepEqual(Object.keys(sandbox.FxTrips).sort(), ["hide", "show"]);
+  assert.deepEqual(Object.keys(sandbox.FxTrips).sort(), ["hide", "lib", "show"]);
+  // lib 是新版面共用的純函式，不能被改掉
+  assert.ok(Object.isFrozen(sandbox.FxTrips.lib));
+  assert.equal(typeof sandbox.FxTrips.lib.schedule, "function");
 });
 
 // ---------- 建立前的預覽：反映實際規則（今天建立會不會寄） ----------

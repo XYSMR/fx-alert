@@ -637,6 +637,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   } else {
-    window.FxTrips = { show, hide };
+    // lib：新版面（layout2.js）共用的純函式（提醒日期、金額、驗證），和舊版是同一份
+    window.FxTrips = { show, hide, lib: Object.freeze(exported) };
   }
 })();

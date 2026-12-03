@@ -1,4 +1,4 @@
-# Rollout 計畫：trip_plan、quick_target（A10 實驗）、web_push（手機推播）
+# Rollout 計畫：trip_plan、quick_target（A10 實驗）、web_push（手機推播）、new_layout（新版面）
 
 這份文件說明兩個 feature flag 在正式專案怎麼一步步打開、什麼時候往下一階段、什麼時候拉 kill switch。
 flag 的設計見 `supabase/migrations/20261123000100_feature_flags.sql`；指標報表見
@@ -176,3 +176,75 @@ Email 不受影響，已經訂閱的裝置保留（使用者的資料不刪）�
 2. 舊的訂閱用新私鑰送不出去（推播服務回 401／403）：使用者下次打開網站時，網頁會用新公鑰自動重新訂閱；
    一直沒打開的裝置連續失敗 10 次後自動刪除
 
+---
+
+# new_layout（新版面）
+
+設計和實作計畫見 `docs/new-layout.md`。只是換畫面，不影響資料、提醒和寄信；
+沒有實驗事件，HDD 報表只算一般使用者，所以只開給 admin 時不會影響 A10 的指標。
+
+## 現況（2026-12-03）
+
+| 項目 | 狀態 |
+|---|---|
+| 程式 | PR 1 共用樣式與基礎（#67）、PR 2 訪客版・桌機（#68）已合併部署；#69（列表規則、選中與焦點）審核中 |
+| 正式專案 `new_layout` | `true / 0`，`allowed_roles = {admin}`：只有 admin 看得到，beta 和一般使用者都是舊版 |
+| 還沒做 | PR 3 登入版・桌機、PR 4 手機版 375 |
+
+### 修改紀錄
+
+| 時間（台灣） | 修改 | 核准 | 執行方式 | 對應 PR |
+|---|---|---|---|---|
+| 2026-12-03 10:26 | 新增 `new_layout`：`false / 0`，`{admin,beta}`（預設） | 林琦道（@XYSMR） | deploy-migrations workflow（`20261203024012_new_layout_flag.sql`） | #67 |
+| 2026-12-03 12:58 | 改成 `true / 0`，`allowed_roles = {admin}`（當時正式專案 admin 1、user 5、beta 0） | 林琦道（@XYSMR） | 正式專案 SQL Editor，SQL 先截圖給核准人確認才執行；`returning` 結果 `updated_at = 2026-12-03 04:58:09 UTC` | #68、#70 |
+
+資料庫只記得最後一次修改的時間（`feature_flags.updated_at`），不記得誰改、改之前是什麼，
+所以每次修改都要在這張表補一列（自動紀錄見下方待辦）。
+
+## 階段
+
+| 階段 | 日期 | new_layout | 進下一階段的條件 |
+|---|---|---|---|
+| 0 只開給 admin | 2026-12-03 起 | `true / 0`，`{admin}` | PR 2～4 都合併，桌機和手機版都和設計稿對過 |
+| — Demo 期間不動 | 12/06～12/15 | 維持 | quick_target 的 rollout 期間不改其他 flag，避免同時有兩個變化 |
+| 1 之後 | Demo 後再決定 | PM 決定 | 另外寫在這裡 |
+
+## 開啟（只給 admin）
+
+正式專案的 SQL Editor（先截圖給 PM 確認專案是 fx-alert（PRODUCTION）、SQL 有 `where flag = 'new_layout'`）：
+
+```sql
+update public.feature_flags
+   set enabled = true, rollout = 0, allowed_roles = '{admin}'
+ where flag = 'new_layout'
+returning flag, enabled, rollout, allowed_roles, updated_at;
+```
+
+重新整理頁面就生效，不需要重新部署。
+
+## 關閉
+
+```sql
+update public.feature_flags set enabled = false where flag = 'new_layout'
+returning flag, enabled, rollout, allowed_roles, updated_at;
+```
+
+登入的人重新整理後回到舊版，這台裝置記住的新版也會一起清掉（`layout.js` 的 `writeRemembered`）。
+
+## 緊急關閉（kill switch）
+
+**什麼時候拉：**
+
+- 新版面畫面壞掉（空白、數字錯、按鈕沒反應），或 console 有錯誤
+- 新版面讓舊版的功能（登入、設定提醒、通知設定）不能用
+
+**怎麼拉：** 執行上面「關閉」的 SQL，在群組通知，開 issue 記錄原因和時間，修改紀錄表補一列。
+
+**要知道的限制：** 沒登入時是看「這台裝置有沒有記住新版」（決定 3），不看 flag。
+所以關閉 flag 後，曾經用 admin 登入過的裝置在登出狀態下仍是新版，直到下一次登入才會清掉。
+來不及的話，在那台裝置的瀏覽器清掉 `localStorage` 的 `fx-layout`，或重新登入一次。
+
+## 待辦（Demo 後）
+
+- 新增 `flag_changes` 表，用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間
+  （之後修改紀錄表就不用全靠手寫）

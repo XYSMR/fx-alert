@@ -2,7 +2,9 @@
 
 設計稿：Figma「FX Alert 介面設計」的三個畫面：訪客版・桌機（7:32）、登入版・桌機（8:105）、訪客版・手機 375（8:301）。
 
-狀態：PR 1（共用樣式與基礎）已合併；PR 2（訪客版・桌機）進行中。
+狀態：PR 1（#67）、PR 2（#68）已合併部署；#69（全部幣別收合規則、選中與焦點）審核中。
+正式專案 2026-12-03 12:58 改成 `true / 0`、`allowed_roles = {admin}`（核准：林琦道），
+只有 admin 看得到；修改紀錄和開關步驟見 `docs/rollout-plan.md` 的 new_layout 一節。
 
 ## 原則
 
@@ -73,6 +75,8 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 點常用幣別卡、全部幣別的一列、試算的外幣選單，三者同步（記在 `fx-alert.currency`，和舊版共用）。
 
 ## 之後的待辦
+
+- `flag_changes` 表：用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間（Demo 後）
 
 - 在走勢圖上拖拉目標線（Demo 後；Demo 前只畫靜態的目標虛線，標籤不寫「上下拖拉可調整」）
 - 反向試算（外幣換台幣）

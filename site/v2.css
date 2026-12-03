@@ -407,7 +407,9 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-title--small { font-size: 16px; }
 .v2-notices, .v2-settings { display: flex; flex-direction: column; gap: 6px; }
 .v2-notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.v2-notice-list li { display: grid; grid-template-columns: 90px 140px minmax(0, 1fr); gap: 12px; font-size: 13px; color: var(--text); }
+/* 一行：時間、哪一個、內容（設計稿是同一行排開）；太窄時內容換到下一行，不會超出卡片 */
+.v2-notice-list li { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; font-size: 13px; color: var(--text); }
+.v2-notice-list li > span { white-space: nowrap; }
 .v2-notice-when { font-variant-numeric: tabular-nums; }
 .v2-settings-summary { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .v2-settings-summary div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }

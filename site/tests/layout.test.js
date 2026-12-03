@@ -141,3 +141,53 @@ test("瀏覽器 ?layout=v1 之後，下次打開（沒有參數）照原本的�
   next.flags(true, true);
   assert.equal(next.attrs["data-layout"], "v2");
 });
+
+// ---------- 不先閃出舊版（2026-12-03 PM 回報） ----------
+
+test("effectiveLayout：一打開就記住新版、還在載入時先用新版（讀取中），不閃舊版", () => {
+  assert.equal(l.effectiveLayout("v2", false, true), "v2");
+  assert.equal(l.effectiveLayout("v1", false, true), "v1");
+  assert.equal(l.effectiveLayout("v2", false, false), "v1");
+});
+
+test("瀏覽器：記住新版 → 新版畫面還沒載入就先是 v2；整頁載完還沒載入才退回舊版", () => {
+  const b = browser({ remembered: true });
+  const winListeners = {};
+  // browser() 的 sandbox 沒有 window.addEventListener：另外跑一次有 load 事件的版本
+  const attrs = {};
+  const storage = memoryStorage();
+  storage.setItem(l.STORAGE_KEY, "v2");
+  const document = {
+    documentElement: { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } },
+    addEventListener() {}, dispatchEvent() {},
+  };
+  class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+  const sandbox = { document, localStorage: storage, CustomEvent, URLSearchParams, location: { search: "" },
+    addEventListener: (type, fn) => { (winListeners[type] ||= []).push(fn); } };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../layout.js"), "utf8"), sandbox);
+  assert.equal(attrs["data-layout"], "v2", "一打開就是新版（讀取中），不先閃舊版");
+  winListeners.load.forEach((fn) => fn());
+  assert.equal(attrs["data-layout"], "v1", "載完新版還沒準備好：退回舊版，不會一直讀取中");
+  assert.equal(b.attrs["data-layout"], "v2");
+});
+
+test("瀏覽器：沒記住、?layout=v1 時照樣直接舊版", () => {
+  assert.equal(browser().attrs["data-layout"], "v1");
+  assert.equal(browser({ remembered: true, search: "?layout=v1" }).attrs["data-layout"], "v1");
+});
+
+test("瀏覽器：記住新版、新版畫面載入後登入但 flag 關（kill switch）→ 回舊版", () => {
+  const b = browser({ remembered: true });
+  b.sandbox.FxLayout.register({});
+  b.flags(true, false);
+  assert.equal(b.attrs["data-layout"], "v1");
+});
+
+test("index.html：layout.js 在 <head>、在 v2.css 之後（畫面出來前就決定版面）", () => {
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const head = html.slice(0, html.indexOf("</head>"));
+  assert.ok(head.includes('<script src="layout.js"></script>'));
+  assert.ok(head.indexOf('href="v2.css"') < head.indexOf('src="layout.js"'));
+});

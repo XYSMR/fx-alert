@@ -3,7 +3,9 @@
 // - 登入時：照 new_layout flag（資料庫判斷，現在只開給 admin）。flag 開啟就記在這台裝置上。
 // - 登出（訪客）時：這台裝置之前記住要用新版，就用新版。flag 沒辦法判斷訪客，所以用這個方式只對你的裝置開。
 // - 登入後 flag 是關的：忘掉這台裝置的紀錄，回到舊版（kill switch 也會在下次登入時生效）。
-// - 新版的畫面（layout2.js）還沒載入時一律用舊版：不會出現空白頁。
+// - 新版的畫面（layout2.js）還沒載入時用舊版：不會出現空白頁。
+//   例外：這台裝置一打開就記住新版時，先顯示新版的「讀取中…」等它載入，不先閃出舊版
+//   （layout.js 在 <head> 載入，畫面出來前就決定）；整頁載完（load）新版仍沒準備好才退回舊版。
 // - 網址有 ?layout=v1（緊急退回舊版用，開放計畫的 V2）：這次一律用舊版，並忘掉這台裝置記住的新版。
 //   之後再打開時照原本的規則（登入時看 flag）。只能退回舊版，沒有強制開新版的網址。
 //
@@ -49,18 +51,22 @@
     }
   }
 
-  /** 實際套用的版面：新版的畫面還沒準備好就用舊版 */
-  function effectiveLayout(wanted, rendererReady) {
-    return wanted === V2 && rendererReady ? V2 : V1;
+  /**
+   * 實際套用的版面：新版的畫面還沒準備好就用舊版；
+   * waiting（一打開就記住新版、頁面還在載入）時先用新版的「讀取中…」，不先閃出舊版。
+   */
+  function effectiveLayout(wanted, rendererReady, waiting = false) {
+    return wanted === V2 && (rendererReady || waiting) ? V2 : V1;
   }
 
   // ---------- 瀏覽器 ----------
 
   let wanted = V1;
   let renderer = null;
+  let waiting = false;
 
   function apply(win) {
-    const layout = effectiveLayout(wanted, renderer !== null);
+    const layout = effectiveLayout(wanted, renderer !== null, waiting);
     const root = win.document.documentElement;
     if (root.getAttribute("data-layout") !== layout) root.setAttribute("data-layout", layout);
     win.document.dispatchEvent(new win.CustomEvent("fx:layout", { detail: { layout } }));
@@ -71,7 +77,16 @@
     const forced = forcedOldLayout(win.location && win.location.search);
     if (forced) writeRemembered(win.localStorage, false); // ?layout=v1：忘掉這台裝置記住的新版
     wanted = forced ? V1 : decideLayout({ loggedIn: false, flagOn: false, remembered: readRemembered(win.localStorage) });
+    waiting = wanted === V2;
     apply(win);
+    if (waiting && win.addEventListener) {
+      // 保險：整頁載完新版還沒準備好（例如 layout2.js 載入失敗）就退回舊版，不會一直停在「讀取中…」
+      win.addEventListener("load", () => {
+        if (!waiting) return;
+        waiting = false;
+        apply(win);
+      });
+    }
     win.document.addEventListener("fx:flags", (event) => {
       if (forced) return; // 這次一律舊版，也不重新記住新版（下次打開才照 flag）
       const { loggedIn, flags } = event.detail || {};
@@ -91,9 +106,10 @@
       /** 新版的畫面（layout2.js）載入後呼叫，之後才會真的切到新版 */
       register(r) {
         renderer = r;
+        waiting = false;
         return apply(window);
       },
-      current: () => effectiveLayout(wanted, renderer !== null),
+      current: () => effectiveLayout(wanted, renderer !== null, waiting),
     };
   }
 })();

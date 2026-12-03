@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="style.css">
   <!-- 新版面（new_layout）的樣式：只作用在 .v2 底下，舊版不受影響 -->
   <link rel="stylesheet" href="v2.css">
+  <!-- layout.js 在 <head>：畫面出來之前就決定版面，記住新版的裝置不會先閃出舊版（只用 documentElement） -->
+  <script src="layout.js"></script>
   <!-- PWA：可以加入手機主畫面（pwa.js、sw.js；說明見 docs/web-push.md） -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -166,8 +168,6 @@
   <!-- config.js 由部署產生（python -m fx_alert site-config）。登入功能關閉時裡面只有
        {"authEnabled": false}；supabase-js 不在這裡載入，只有開啟時才由 account.js 動態載入 -->
   <script src="config.js"></script>
-  <!-- layout.js 要在 flags.js 之前：先聽 fx:flags 事件 -->
-  <script src="layout.js"></script>
   <script src="flags.js"></script>
   <!-- 登入後讀寫自己資料的共用模組：要在 trips.js、account.js 之前 -->
   <script src="store.js"></script>

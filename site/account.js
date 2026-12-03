@@ -925,5 +925,10 @@ if (typeof module !== "undefined" && module.exports) {
     },
     /** 新版面改了資料後，讓舊版和試算、卡片的個人資料重新讀一次 */
     refresh: () => (client ? refresh() : undefined),
+    /** 新版面共用的純函式（目標價驗證、快速選項、回升門檻、錯誤訊息），和舊版是同一份 */
+    lib: Object.freeze({
+      parseDec, formatPrice, decimalsOf, validateTarget, validateBuffer, farFromRateMessage,
+      addOptions, defaultAddCode, suggestTarget, quickTargets, tickHint, distancePct, rearmText, errorMessage,
+    }),
   };
 }

@@ -196,7 +196,7 @@ Email 不受影響，已經訂閱的裝置保留（使用者的資料不刪）�
 | 時間（台灣） | 修改 | 核准 | 執行方式 | 對應 PR |
 |---|---|---|---|---|
 | 2026-12-03 10:26 | 新增 `new_layout`：`false / 0`，`{admin,beta}`（預設） | 林琦道（@XYSMR） | deploy-migrations workflow（`20261203024012_new_layout_flag.sql`） | #67 |
-| 2026-12-03 12:58 | 改成 `true / 0`，`allowed_roles = {admin}`（當時正式專案 admin 1、user 5、beta 0） | 林琦道（@XYSMR） | 正式專案 SQL Editor，SQL 先截圖給核准人確認才執行；`returning` 結果 `updated_at = 2026-12-03 04:58:09 UTC` | #68、本文件 PR |
+| 2026-12-03 12:58 | 改成 `true / 0`，`allowed_roles = {admin}`（當時正式專案 admin 1、user 5、beta 0） | 林琦道（@XYSMR） | 正式專案 SQL Editor，SQL 先截圖給核准人確認才執行；`returning` 結果 `updated_at = 2026-12-03 04:58:09 UTC` | #68、#70 |
 
 資料庫只記得最後一次修改的時間（`feature_flags.updated_at`），不記得誰改、改之前是什麼，
 所以每次修改都要在這張表補一列（自動紀錄見下方待辦）。

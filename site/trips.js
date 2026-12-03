@@ -360,22 +360,9 @@
     return tList.find((x) => x.code === code) || null;
   }
 
-  async function loadTrips() {
-    const [t, e, n] = await Promise.all([
-      tClient.from("trip_progress")
-        .select("id,currency,departure,amount,name,created_at,exchanged,remaining,exchange_count")
-        .order("departure"),
-      tClient.from("trip_exchanges")
-        .select("id,trip_id,amount,rate,exchanged_on")
-        .order("exchanged_on", { ascending: false }),
-      tClient.from("trip_notifications")
-        .select("trip_id,kind,sent_on,rate,rank,window_days")
-        .order("sent_at", { ascending: false })
-        .limit(100),
-    ]);
-    const err = t.error || e.error || n.error;
-    if (err) throw err;
-    return { trips: t.data ?? [], exchanges: e.data ?? [], notices: n.data ?? [] };
+  // 讀寫資料都在 store.js（新版面也共用）；這裡只管畫面、驗證、提示文字
+  function loadTrips() {
+    return window.FxStore.loadTrips(tClient);
   }
 
   async function reload(message) {
@@ -453,8 +440,8 @@
       const recordEvent = tRecordEvent;
       saving = true;
       try {
-        const { error } = await tClient.from("trips")
-          .insert({ currency: select.value, departure: d.value, amount: a.value, name: n.value });
+        const { error } = await window.FxStore.createTrip(tClient,
+          { currency: select.value, departure: d.value, amount: a.value, name: n.value });
         if (error) return tSay(tripErrorMessage(error), "error");
         recordEvent?.("trip_created", "trip_plan");
         await reload(`已建立${n.value ?? nameOf(select.value)}的旅程`);
@@ -487,8 +474,8 @@
       if (a.error) return tSay(a.error, "error");
       const r = validateRate(rate.value);
       if (r.error) return tSay(r.error, "error");
-      const { error } = await tClient.from("trip_exchanges")
-        .insert({ trip_id: trip.id, amount: a.value, rate: r.value, exchanged_on: on.value || today });
+      const { error } = await window.FxStore.addExchange(tClient,
+        { tripId: trip.id, amount: a.value, rate: r.value, exchangedOn: on.value || today });
       if (error) return tSay(tripErrorMessage(error), "error");
       await reload(`已記錄換了 ${formatAmount(a.cents)} ${nameOf(trip.currency)}`);
     };
@@ -504,7 +491,7 @@
     if (!rows.length) return null;
     const remove = (x) => async () => {
       if (!confirm(`刪除 ${x.exchanged_on} 換的 ${formatAmount(amountOf(x.amount))}？`)) return;
-      const { error } = await tClient.from("trip_exchanges").delete().eq("id", x.id);
+      const { error } = await window.FxStore.deleteExchange(tClient, x.id);
       if (error) return tSay(tripErrorMessage(error), "error");
       await reload("已刪除換匯紀錄");
     };
@@ -536,13 +523,13 @@
       if (a.error) return tSay(a.error, "error");
       const n = validateName(name.value);
       if (n.error) return tSay(n.error, "error");
-      const { error } = await tClient.from("trips").update({ amount: a.value, name: n.value }).eq("id", trip.id);
+      const { error } = await window.FxStore.updateTrip(tClient, trip.id, { amount: a.value, name: n.value });
       if (error) return tSay(tripErrorMessage(error), "error");
       await reload("已更新旅程");
     };
     const remove = async () => {
       if (!confirm("確定要刪除這趟旅程嗎？換匯紀錄和提醒紀錄會一起刪除。")) return;
-      const { error } = await tClient.from("trips").delete().eq("id", trip.id);
+      const { error } = await window.FxStore.deleteTrip(tClient, trip.id);
       if (error) return tSay(tripErrorMessage(error), "error");
       await reload("已刪除旅程");
     };

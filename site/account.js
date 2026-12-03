@@ -439,41 +439,22 @@ async function logout() {
 // ---------- 讀資料 ----------
 
 async function loadMine() {
-  const [p0, r, n] = await Promise.all([
-    client.from("profiles").select("email_enabled,notify_start,notify_end").maybeSingle(),
-    client.from("alert_rules")
-      .select("id,currency,target,buffer,effective_buffer,enabled,state,state_changed_at")
-      .order("currency"),
-    client.from("notifications")
-      .select("sent_at,currency,rate,target")
-      .order("sent_at", { ascending: false })
-      .limit(20),
-  ]);
-  // 通知時段的 migration 還沒套用（欄位不存在）：只讀 email_enabled，時段用預設值、不能修改
-  let p = p0;
-  windowSupported = !(p0.error && p0.error.code === "42703");
-  if (!windowSupported) p = await client.from("profiles").select("email_enabled").maybeSingle();
-  if (p.error || r.error || n.error) throw p.error || r.error || n.error;
-  if (isAccountGone(p)) return false;
-  state.profile = p.data;
-  state.rules = r.data ?? [];
-  state.notifications = n.data ?? [];
+  // 讀取在 store.js；通知時段的 migration 還沒套用時，時段用預設值、不能修改（windowSupported = false）
+  const mine = await window.FxStore.loadMine(client);
+  windowSupported = mine.windowSupported;
+  if (isAccountGone(mine.profile)) return false;
+  state.profile = mine.profile.data;
+  state.rules = mine.rules;
+  state.notifications = mine.notifications;
   return true;
 }
 
 let flagRequest = Promise.resolve();
 const exposedUsers = new Set();
 
-async function recordExperimentEvent(event, flag) {
-  if (!client) return false;
-  try {
-    // Supabase assigns the user, timestamp and variant. The table is insert-only.
-    const { error } = await client.from("experiment_events").insert({ event, flag });
-    return !error;
-  } catch {
-    // Telemetry is best effort. Retrying an ambiguous insert could double count.
-    return false;
-  }
+function recordExperimentEvent(event, flag) {
+  // 使用者、時間、組別由資料庫決定；盡力而為，不重試（store.js）
+  return window.FxStore.recordExperimentEvent(client, event, flag);
 }
 
 async function refresh() {
@@ -541,8 +522,7 @@ function renderEmailSwitch() {
       return;
     }
     input.disabled = true;
-    const { error } = await client.from("profiles")
-      .update({ email_enabled: next }).eq("user_id", state.session.user.id);
+    const { error } = await window.FxStore.setEmailEnabled(client, state.session.user.id, next);
     if (error) {
       input.checked = !next;
       input.disabled = false;
@@ -579,8 +559,7 @@ function renderNotifyWindow() {
   const save = async () => {
     const next = { start: start.value, end: end.value };
     start.disabled = end.disabled = button.disabled = true;
-    const { error } = await client.from("profiles")
-      .update({ notify_start: next.start, notify_end: next.end }).eq("user_id", state.session.user.id);
+    const { error } = await window.FxStore.setNotifyWindow(client, state.session.user.id, next.start, next.end);
     if (error) {
       start.disabled = end.disabled = false;
       start.value = w.start;
@@ -640,15 +619,15 @@ function ruleRow(rule) {
     if (b.error) return say(b.error, "error");
     const far = farFromRateMessage(t.value, rateOf(rule.currency));
     if (far && !confirm(far)) return;
-    const { error } = await client.from("alert_rules")
-      .update({ target: t.value, buffer: b.value, enabled: enabled.checked }).eq("id", rule.id);
+    const { error } = await window.FxStore.updateRule(client, rule.id,
+      { target: t.value, buffer: b.value, enabled: enabled.checked });
     if (error) return writeFailed(error);
     say(`已儲存${name}的提醒`);
     await refresh();
   };
   const remove = async () => {
     if (!confirm(`確定要刪除${name}的提醒嗎？通知紀錄會保留。`)) return;
-    const { error } = await client.from("alert_rules").delete().eq("id", rule.id);
+    const { error } = await window.FxStore.deleteRule(client, rule.id);
     if (error) return writeFailed(error);
     say(`已刪除${name}的提醒`);
     await refresh();
@@ -735,7 +714,7 @@ function addForm(recordEvent) {
     saving = true;
     try {
       const currency = select.value;
-      const { error } = await client.from("alert_rules").insert({ currency, target: t.value });
+      const { error } = await window.FxStore.insertRule(client, currency, t.value);
       if (error) return writeFailed(error);
       recordEvent("alert_saved", "quick_target");
       say(`已新增${NAMES[currency] ?? currency}的提醒`);
@@ -789,23 +768,9 @@ function deleteSection() {
     go.disabled = true;
     msg.textContent = "刪除中…";
     relogin.hidden = true;
-    let status = 0;
-    let error = null;
-    try {
-      const res = await fetch(`${config.url}/functions/v1/delete-account`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          apikey: config.key,
-          Authorization: `Bearer ${state.session.access_token}`,
-        },
-        body: JSON.stringify({ confirm: input.value }),
-      });
-      status = res.status;
-      error = (await res.json().catch(() => ({}))).error ?? null;
-    } catch {
-      status = 0;
-    }
+    const { status, error } = await window.FxStore.deleteAccount({
+      url: config.url, key: config.key, accessToken: state.session.access_token, confirm: input.value,
+    });
     if (status === 200) {
       loggingOut = true;
       await client.auth.signOut({ scope: "local" });

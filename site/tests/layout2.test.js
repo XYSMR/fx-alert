@@ -286,3 +286,51 @@ test("旅程的讀寫都經過 store.js，提醒日期和驗證用 trips.js 的�
   assert.ok(!/\b(confirm|alert)\(/.test(src), "刪除在原地確認");
   assert.ok(src.includes('record("trip_created", "trip_plan")'), "A10：建立旅程成功時記錄");
 });
+
+// ---------- 我的到價提醒（新版面 PR 3b） ----------
+
+test("distanceText：決定 8「距離目標 1.9%」，現價已在目標以下時只說事實", () => {
+  assert.equal(v.distanceText("0.2090", "0.2050"), "距離目標 1.9%"); // 設計稿 8:145
+  assert.equal(v.distanceText("0.0264", "0.0255"), "距離目標 3.4%");
+  assert.equal(v.distanceText("33.2900", "33.2600"), "距離目標 0.09%");
+  assert.equal(v.distanceText("0.2084", "0.3000"), "已在目標以下");
+  assert.equal(v.distanceText(null, "0.2"), "");
+  assert.ok(!v.distanceText("0.2090", "0.2050").includes("跌"), "不說「還要再跌」");
+});
+
+test("ruleStatus：Email 關閉 > 停用 > 已通知 > 已到價 > 等待中；只有已到價用橘色", () => {
+  const r = { target: "0.2050", enabled: true, state: "waiting" };
+  assert.deepEqual(v.ruleStatus(r, "0.2090", { email_enabled: true }), { text: "等待中", tone: "muted" });
+  assert.deepEqual(v.ruleStatus(r, "0.2040", null), { text: "已到價", tone: "reached" });
+  assert.equal(v.ruleStatus({ ...r, state: "triggered" }, "0.2040", null).text, "已通知");
+  assert.equal(v.ruleStatus({ ...r, enabled: false }, "0.2040", null).text, "已停用");
+  assert.equal(v.ruleStatus({ ...r, enabled: false }, "0.2040", { email_enabled: false }).text, "Email 已關閉");
+});
+
+test("ruleRowModel：設計稿 8:145 的一列（名稱、現在、目標、距離、狀態）", () => {
+  const m = v.ruleRowModel({ currency: "JPY", target: "0.205", enabled: true, state: "waiting" },
+    { name: "日圓", rate: "0.2090" }, { email_enabled: true });
+  assert.deepEqual(m, { code: "JPY", name: "日圓 JPY", now: "現在 0.2090", target: "目標 0.2050",
+    distance: "距離目標 1.9%", status: { text: "等待中", tone: "muted" } });
+  assert.equal(v.ruleRowModel({ currency: "VND", target: "0.0014" }, { name: "越南盾", rate: null }, null).now, "現在沒有報價");
+});
+
+test("sortRulesByPopularity：和常用幣別同樣的順序", () => {
+  const cur = [{ code: "USD", popular_rank: 3 }, { code: "JPY", popular_rank: 1 }, { code: "ZAR", sort_order: 1 }];
+  const rules = [{ currency: "ZAR" }, { currency: "USD" }, { currency: "JPY" }];
+  assert.deepEqual(v.sortRulesByPopularity(rules, cur).map((r) => r.currency), ["JPY", "USD", "ZAR"]);
+});
+
+test("到價提醒的讀寫經過 store.js、驗證用 account.js 的 lib；差太多和刪除都在原地確認；A10 和舊版一樣", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  for (const f of ["insertRule", "updateRule", "deleteRule"]) assert.ok(src.includes(`FxStore.${f}(`), f);
+  for (const f of ["validateTarget", "validateBuffer", "farFromRateMessage", "quickTargets", "rearmText", "errorMessage"]) {
+    assert.ok(src.includes(`lib.${f}(`) || src.includes(`ruleLib().${f}(`), f);
+  }
+  assert.ok(!/\b(confirm|alert)\(/.test(src), "不跳瀏覽器視窗");
+  assert.ok(src.includes('record("quick_target_clicked", "quick_target")'));
+  assert.ok(src.includes('record("alert_saved", "quick_target")'));
+  // 快速選項每個表單只記第一次；quick_target 關閉時不顯示
+  assert.ok(/if \(!recorded\) \{\s*recorded = true;/.test(src));
+  assert.ok(src.includes('isOn("quick_target") === true'));
+});

@@ -280,6 +280,50 @@
     return `你的目標 ${t}：約 ${fmt.format(atTarget)} ${name}（現價已在目標以下）`;
   }
 
+  // ---------- 純函式：我的到價提醒（新版面 PR 3b） ----------
+
+  /**
+   * 到價提醒一列的狀態標籤（灰色；已到價用橘色，和舊版卡片一樣）：
+   *   Email 關閉 → 「Email 已關閉」；停用 → 「已停用」；已寄過、等回升 → 「已通知」；
+   *   現價已在目標以下 → 「已到價」；其他 → 「等待中」
+   */
+  function ruleStatus(rule, rate, profile) {
+    if (profile && profile.email_enabled === false) return { text: "Email 已關閉", tone: "muted" };
+    if (rule.enabled === false) return { text: "已停用", tone: "muted" };
+    if (rule.state === "triggered") return { text: "已通知", tone: "muted" };
+    if (rate !== null && rate !== undefined && Number(rate) <= Number(rule.target)) return { text: "已到價", tone: "reached" };
+    return { text: "等待中", tone: "muted" };
+  }
+
+  /** 決定 8：「距離目標 1.9%」（現價比目標高多少，除以現價）；已在目標以下時「已在目標以下」 */
+  function distanceText(rate, target) {
+    const r = Number(rate);
+    const t = Number(target);
+    if (!(r > 0) || !(t > 0)) return "";
+    if (r <= t) return "已在目標以下";
+    const pct = ((r - t) / r) * 100;
+    return `距離目標 ${pct < 0.1 ? pct.toFixed(2) : pct.toFixed(1)}%`;
+  }
+
+  /** 到價提醒一列：名稱、現價、目標（位數和報價一樣）、距離、狀態 */
+  function ruleRowModel(rule, currency, profile) {
+    const rate = currency ? currency.rate : null;
+    return {
+      code: rule.currency,
+      name: currency ? `${currency.name} ${rule.currency}` : rule.currency,
+      now: rate ? `現在 ${rate}` : "現在沒有報價",
+      target: `目標 ${formatTarget(rule.target, rate)}`,
+      distance: rate ? distanceText(rate, rule.target) : "",
+      status: ruleStatus(rule, rate, profile),
+    };
+  }
+
+  /** 到價提醒的順序：和常用幣別一樣（popular_rank），沒有排名的照牌告順序 */
+  function sortRulesByPopularity(rules, currencies) {
+    const rank = new Map(byPopularity(currencies).map((c, i) => [c.code, i]));
+    return [...rules].sort((a, b) => (rank.get(a.currency) ?? 999) - (rank.get(b.currency) ?? 999));
+  }
+
   // ---------- 瀏覽器 ----------
 
   const S = {
@@ -297,6 +341,8 @@
     tripsError: null,
     tripUi: { adding: false, editing: null, recording: null, confirm: null, records: new Set() },
     tripStatus: null, // { text, tone }
+    ruleUi: { adding: false, addCode: null, draft: null, editing: null, confirm: null, far: null },
+    ruleStatus: null, // { text, tone }
     chart: null,
     drawToken: 0,
   };
@@ -600,8 +646,8 @@
         h("span", { class: "v2-row-rate" }, c.rate),
         listChange(c)),
         h("span", { class: "v2-row-action" },
-          // 登入後的「設定提醒」在新版面 PR 3b（原地新增到價提醒）
-          S.me.loggedIn ? null : h("button", { type: "button", class: "v2-link", onclick: login }, "設定提醒"))));
+          // 登入後：已經有提醒就打開那一列的編輯，沒有就在「我的到價提醒」原地新增（PR 3b）
+          h("button", { type: "button", class: "v2-link", onclick: () => (S.me.loggedIn ? openRule(c.code) : login()) }, "設定提醒"))));
     const total = currencies().length;
     const unsupported = Array.isArray(S.data.unsupported) ? S.data.unsupported : [];
     return h("section", { class: "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
@@ -963,6 +1009,265 @@
       h("p", { class: "v2-note" }, TRIP_NOTE));
   }
 
+  // ----- 我的到價提醒（登入版，新版面 PR 3b） -----
+  // 讀寫經過 store.js；驗證、快速選項、回升門檻、錯誤訊息用 account.js 的 lib（和舊版同一份）。
+  // 新增表單在清單最上方原地展開，編輯是那一列原地變成表單（決定 7）；
+  // 「目標價差太多」和刪除都在原地確認，不跳瀏覽器視窗。
+  // A10：快速選項每個表單只記第一次點擊（quick_target_clicked），新增成功才記 alert_saved（和舊版一樣）。
+
+  const ruleLib = () => (window.FxAccount && window.FxAccount.lib) || null;
+  const quickOn = () => window.FxFlags?.isOn("quick_target") === true;
+
+  function ruleSay(text, tone = "error") {
+    S.ruleStatus = { text, tone };
+    const box = document.getElementById("v2-rules-status");
+    if (box) {
+      box.textContent = text;
+      box.setAttribute("data-tone", tone);
+      box.hidden = false;
+    }
+  }
+
+  function redrawRules() {
+    const old = document.getElementById("v2-rules");
+    if (old) old.replaceWith(renderRulesSection());
+  }
+
+  /** 寫入成功後讓 account.js 重新讀一次（舊版、卡片、試算的目標都會更新），再顯示訊息 */
+  async function ruleWrite(run, okText, after = () => {}) {
+    const client = window.FxAccount?.client ? window.FxAccount.client() : null;
+    if (!client) return ruleSay("登入已失效，請重新登入");
+    const { error } = await run(client);
+    if (error) return ruleSay(ruleLib().errorMessage(error));
+    after();
+    S.ruleStatus = { text: okText, tone: "ok" };
+    await window.FxAccount.refresh(); // 會發 fx:session → 重畫
+    redrawRules();
+  }
+
+  /** 全部幣別的「設定提醒」：已經有提醒就打開那一列的編輯，沒有就打開新增並選好幣別 */
+  function openRule(code) {
+    const rule = (S.me.rules || []).find((r) => r.currency === code);
+    S.ruleUi = { ...S.ruleUi, confirm: null, far: null };
+    if (rule) {
+      S.ruleUi.editing = rule.id;
+      S.ruleUi.adding = false;
+    } else {
+      S.ruleUi.adding = true;
+      S.ruleUi.addCode = code;
+      S.ruleUi.editing = null;
+    }
+    redrawRules();
+    const focus = rule ? document.querySelector(`#v2-rules [data-rule="${rule.id}"] input`) : document.getElementById("v2-rule-target");
+    document.getElementById("v2-rules")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    focus?.focus({ preventScroll: true });
+  }
+
+  function ruleConfirm(key, text, okLabel, run, danger = true) {
+    if (S.ruleUi.confirm !== key) return null;
+    return h("div", { class: "v2-confirm", role: "alert" },
+      h("p", {}, text),
+      h("div", { class: "v2-actions" },
+        h("button", { type: "button", class: danger ? "v2-btn v2-btn--danger" : "v2-btn", onclick: run }, okLabel),
+        h("button", { type: "button", class: "v2-link", onclick: () => { S.ruleUi.confirm = null; S.ruleUi.far = null; redrawRules(); } }, "取消")));
+  }
+
+  function addRuleForm() {
+    const lib = ruleLib();
+    const groups = lib.addOptions(currencies(), S.me.rules || []);
+    if (!groups.length) {
+      return h("p", { class: "v2-note" }, "每個幣別都已經設定提醒了。");
+    }
+    const select = h("select", { id: "v2-rule-currency", class: "v2-input", "aria-label": "幣別" },
+      ...groups.map((g) => h("optgroup", { label: g.label }, ...g.options.map((o) => h("option", { value: o.code }, o.label)))));
+    select.value = lib.defaultAddCode(groups, S.ruleUi.addCode || S.selected);
+    const target = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", id: "v2-rule-target",
+      class: "v2-input", "aria-describedby": "v2-rule-hint", value: S.ruleUi.draft ?? "" });
+    const hint = h("p", { class: "v2-note", id: "v2-rule-hint" });
+    const quick = h("div", { class: "v2-quick" });
+    let prefilled = null;
+    let recorded = false; // 每個表單只記第一次點快速選項
+    let saving = false;
+    const update = () => {
+      const code = select.value;
+      const c = byCode(code);
+      if (target.value === prefilled) target.value = "";
+      prefilled = null;
+      const suggest = c ? lib.suggestTarget(c.rate) : null;
+      target.placeholder = suggest ? `例如 ${suggest}` : "";
+      const tick = c ? lib.tickHint(c.rate, c.name) : null;
+      hint.textContent = (c && c.rate ? `${c.name}現在 ${c.rate}。匯率跌到你的目標或更低時通知你。` : "") + (tick ? ` ${tick}` : "");
+      if (!quickOn()) return quick.replaceChildren();
+      const values = c ? lib.quickTargets(c.rate) : [];
+      quick.replaceChildren(
+        h("span", { class: "v2-note" }, values.length ? "快速填入（按「新增」才會儲存）：" : "目前沒有符合報價精度的快速選項，請自己輸入。"),
+        ...values.map((value) => h("button", { type: "button", class: "v2-pill v2-quick-btn", "aria-label": `填入 ${value}`,
+          onclick: () => {
+            if (saving || !quickOn()) return;
+            prefilled = value;
+            target.value = value;
+            target.focus();
+            if (!recorded) {
+              recorded = true;
+              window.FxAccount?.record("quick_target_clicked", "quick_target");
+            }
+          } }, value)));
+    };
+    select.addEventListener("change", update);
+    update();
+    const save = async (confirmed = false) => {
+      if (saving) return;
+      const t = lib.validateTarget(target.value);
+      if (t.error) return ruleSay(t.error);
+      const currency = select.value;
+      const c = byCode(currency);
+      const far = lib.farFromRateMessage(t.value, c ? c.rate : null);
+      if (far && !confirmed) {
+        S.ruleUi.far = { code: currency, value: target.value };
+        S.ruleUi.confirm = "add-far";
+        S.ruleUi.addCode = currency;
+        S.ruleUi.draft = target.value;
+        return redrawRules();
+      }
+      saving = true;
+      try {
+        await ruleWrite((client) => window.FxStore.insertRule(client, currency, t.value), `已新增${c?.name ?? currency}的提醒`, () => {
+          window.FxAccount?.record("alert_saved", "quick_target"); // A10：新增成功才記錄
+          S.ruleUi = { ...S.ruleUi, adding: false, addCode: null, draft: null, confirm: null, far: null };
+        });
+      } finally {
+        saving = false;
+      }
+    };
+    const far = S.ruleUi.far;
+    const farMsg = far ? lib.farFromRateMessage(lib.validateTarget(far.value).value ?? far.value, byCode(far.code)?.rate) : "";
+    return h("form", { class: "v2-rule-form", id: "v2-rule-add-form", "aria-label": "新增提醒",
+      onsubmit: (e) => { e.preventDefault(); save(false); } },
+    h("p", { class: "v2-rule-form-title" }, "＋ 新增提醒"),
+    h("div", { class: "v2-form-grid" }, field("幣別", select), field("你的目標", target)),
+    hint,
+    quick,
+    ruleConfirm("add-far", farMsg, "確定新增", () => {
+      const keep = S.ruleUi.far;
+      S.ruleUi.confirm = null;
+      S.ruleUi.far = null;
+      select.value = keep.code;
+      target.value = keep.value;
+      save(true);
+    }, false),
+    h("div", { class: "v2-actions" },
+      h("button", { type: "submit", class: "v2-btn" }, "新增"),
+      h("button", { type: "button", class: "v2-link", onclick: () => {
+        S.ruleUi = { ...S.ruleUi, adding: false, addCode: null, draft: null, confirm: null, far: null };
+        redrawRules();
+      } }, "取消")));
+  }
+
+  function editRuleForm(rule) {
+    const lib = ruleLib();
+    const c = byCode(rule.currency);
+    const name = c ? c.name : rule.currency;
+    const decimals = lib.decimalsOf(c ? c.rate : null);
+    const pending = S.ruleUi.far && S.ruleUi.far.id === rule.id ? S.ruleUi.far : null;
+    const target = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input",
+      value: pending ? pending.target : lib.formatPrice(lib.parseDec(rule.target)) });
+    const buffer = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", class: "v2-input",
+      placeholder: "留空 = 目標價的 0.5%",
+      value: pending ? pending.buffer : rule.buffer === null ? "" : lib.formatPrice(lib.parseDec(rule.buffer)) });
+    const enabled = h("input", { type: "checkbox", checked: pending ? pending.enabled : rule.enabled !== false });
+    const rearm = h("p", { class: "v2-note" });
+    const updateRearm = () => {
+      const t = lib.validateTarget(target.value);
+      const b = t.error ? null : lib.validateBuffer(buffer.value, t.micros);
+      rearm.textContent = t.error || (b && b.error) ? (t.error || b.error) : lib.rearmText(t.micros, b.micros, decimals);
+    };
+    target.addEventListener("input", updateRearm);
+    buffer.addEventListener("input", updateRearm);
+    updateRearm();
+    const save = async (confirmed = false) => {
+      const t = lib.validateTarget(target.value);
+      if (t.error) return ruleSay(t.error);
+      const b = lib.validateBuffer(buffer.value, t.micros);
+      if (b.error) return ruleSay(b.error);
+      if (!confirmed && lib.farFromRateMessage(t.value, c ? c.rate : null)) {
+        S.ruleUi.far = { id: rule.id, target: target.value, buffer: buffer.value, enabled: enabled.checked };
+        S.ruleUi.confirm = `edit-far-${rule.id}`;
+        return redrawRules();
+      }
+      await ruleWrite((client) => window.FxStore.updateRule(client, rule.id, { target: t.value, buffer: b.value, enabled: enabled.checked }),
+        `已儲存${name}的提醒`, () => { S.ruleUi = { ...S.ruleUi, editing: null, confirm: null, far: null }; });
+    };
+    const farMsg = pending ? lib.farFromRateMessage(lib.validateTarget(pending.target).value ?? pending.target, c ? c.rate : null) : "";
+    const tick = c ? lib.tickHint(c.rate, name) : null;
+    return h("form", { class: "v2-rule-form v2-rule-edit", "aria-label": `編輯${name}的提醒`,
+      onsubmit: (e) => { e.preventDefault(); save(false); } },
+    h("div", { class: "v2-form-grid" },
+      field("你的目標", target),
+      h("label", { class: "v2-check" }, enabled, h("span", {}, "啟用（取消勾選 = 暫停，不寄通知）"))),
+    tick ? h("p", { class: "v2-note" }, tick) : null,
+    h("details", { class: "v2-advanced" },
+      h("summary", { class: "v2-link" }, "進階設定"),
+      field("回升門檻", buffer),
+      rearm),
+    ruleConfirm(`edit-far-${rule.id}`, farMsg, "確定儲存", () => {
+      S.ruleUi.confirm = null;
+      save(true);
+    }, false),
+    h("div", { class: "v2-actions" },
+      h("button", { type: "submit", class: "v2-btn" }, "儲存"),
+      h("button", { type: "button", class: "v2-link", onclick: () => {
+        S.ruleUi = { ...S.ruleUi, editing: null, confirm: null, far: null };
+        redrawRules();
+      } }, "取消"),
+      h("button", { type: "button", class: "v2-link v2-link--danger", onclick: () => {
+        S.ruleUi.confirm = `del-${rule.id}`;
+        redrawRules();
+      } }, "刪除")),
+    ruleConfirm(`del-${rule.id}`, `確定要刪除${name}的提醒嗎？通知紀錄會保留。`, "確定刪除",
+      () => ruleWrite((client) => window.FxStore.deleteRule(client, rule.id), `已刪除${name}的提醒`,
+        () => { S.ruleUi = { ...S.ruleUi, editing: null, confirm: null, far: null }; })));
+  }
+
+  function ruleRow(rule) {
+    const c = byCode(rule.currency);
+    const m = ruleRowModel(rule, c, S.me.profile);
+    const editing = S.ruleUi.editing === rule.id;
+    return h("li", { class: editing ? "v2-rule is-editing" : "v2-rule", "data-rule": String(rule.id), "data-code": rule.currency },
+      h("div", { class: "v2-rule-main" },
+        flag(rule.currency),
+        h("div", { class: "v2-rule-name" }, h("strong", {}, m.name), h("span", { class: "v2-sub" }, m.now)),
+        h("span", { class: "v2-rule-target" }, m.target),
+        h("span", { class: "v2-rule-distance" }, m.distance),
+        h("span", { class: "v2-pill", "data-tone": m.status.tone }, m.status.text),
+        editing ? null : h("button", { type: "button", class: "v2-link", "aria-label": `編輯${m.name}的提醒`,
+          onclick: () => {
+            S.ruleUi = { ...S.ruleUi, editing: rule.id, confirm: null, far: null };
+            redrawRules();
+          } }, "編輯")),
+      editing ? editRuleForm(rule) : null);
+  }
+
+  function renderRulesSection() {
+    if (!ruleLib()) return h("section", { class: "v2-card v2-rules", id: "v2-rules", hidden: true });
+    const rules = sortRulesByPopularity(S.me.rules || [], currencies());
+    const status = h("p", { class: "v2-status", id: "v2-rules-status", role: "status", "aria-live": "polite",
+      "data-tone": S.ruleStatus?.tone ?? "ok", hidden: S.ruleStatus ? null : true }, S.ruleStatus?.text ?? "");
+    const canAdd = ruleLib().addOptions(currencies(), S.me.rules || []).length > 0;
+    return h("section", { class: "v2-card v2-rules", id: "v2-rules", "aria-labelledby": "v2-rules-title" },
+      h("div", { class: "v2-card-head" },
+        h("h2", { class: "v2-title", id: "v2-rules-title" }, "我的到價提醒"),
+        S.ruleUi.adding || !canAdd ? null : h("button", { type: "button", class: "v2-link", onclick: () => {
+          S.ruleUi = { ...S.ruleUi, adding: true, addCode: null, draft: null, confirm: null, far: null };
+          redrawRules();
+          document.getElementById("v2-rule-target")?.focus();
+        } }, "＋ 新增提醒")),
+      status,
+      S.ruleUi.adding ? addRuleForm() : null,
+      rules.length
+        ? h("ul", { class: "v2-rule-list" }, ...rules.map(ruleRow))
+        : S.ruleUi.adding ? null : h("p", { class: "v2-note" }, "還沒有到價提醒。按「＋ 新增提醒」設定目標價，匯率跌到目標時通知你。"));
+  }
+
   // ----- 組合、切換幣別 -----
 
   function render() {
@@ -977,6 +1282,7 @@
       renderHeader(),
       S.me.loggedIn ? null : renderHero(),
       S.me.loggedIn ? renderTripsSection() : null,
+      S.me.loggedIn ? renderRulesSection() : null,
       renderKpis(),
       h("div", { class: "v2-grid" }, renderChartCard(), renderConverter()),
       renderList(),
@@ -995,6 +1301,8 @@
       S.tripsError = null;
       S.tripStatus = null;
       S.tripUi = { adding: false, editing: null, recording: null, confirm: null, records: new Set() };
+      S.ruleUi = { adding: false, addCode: null, draft: null, editing: null, confirm: null, far: null };
+      S.ruleStatus = null;
     }
     if (document.documentElement.getAttribute("data-layout") === "v2" && S.data) render();
     if (S.me.loggedIn && S.trips === null) loadTripsData();
@@ -1031,6 +1339,7 @@
     RANGES, GAP_MS, insertGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, converterModel, kpiCodes, listRows, initialCode,
+    ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,
     TRIP_STEP_LABELS, TRIP_NOTE, ADD_TRIP_TEXT, monthDay, tripTitle, tripCardModel, targetOf, formatTarget, targetLine,
   };
   if (typeof module !== "undefined" && module.exports) {

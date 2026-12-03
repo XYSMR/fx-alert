@@ -328,7 +328,7 @@ test("設定頁：可能是 null 的區塊都經過 children()，不會把 null 
 
 test("新版面用的接口：FxAccount 多了 logout、client、calendar、record、refresh；登入狀態變了發 fx:session", () => {
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../account.js"), "utf8");
-  for (const k of ["logout:", "client:", "calendar:", "record:", "refresh:"]) assert.ok(src.includes(k), k);
+  for (const k of ["logout:", "client:", "calendar:", "record:", "refresh:", "lib: Object.freeze("]) assert.ok(src.includes(k), k);
   assert.ok(src.includes('new CustomEvent("fx:session"'));
   // 登出和登入後都會通知；email 只放進事件給畫面用
   assert.equal((src.match(/announceSession\(\);/g) || []).length, 2);

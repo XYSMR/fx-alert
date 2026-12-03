@@ -425,3 +425,27 @@ test("推播的對照表只在新版收起來；push.js（舊版也用）維持�
   assert.ok(push.includes('h("caption", {}, "Email 通知和推播的關係")'), "舊版的表沒有被改");
   assert.ok(!push.includes("<details") && !push.includes('h("details"'), "push.js 沒有改成收起來");
 });
+
+// ---------- 每日收盤的斷線：依銀行營業日曆（PM 2026-12-03 選 A） ----------
+
+test("insertDailyGaps：連假（中秋＋教師節、10 月兩天假）不斷；漏了營業日才斷", () => {
+  const trips = require("../trips.js");
+  const cal = trips.makeCalendar({ off: ["2026-09-25", "2026-09-28", "2026-10-23", "2026-10-26", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12"], workday: [] });
+  const day = (iso, val = 1) => ({ t: Date.parse(`${iso}T16:00:00+08:00`), v: val });
+  const gaps = (pts) => v.insertDailyGaps(pts, cal.isBusinessDay).filter((p) => p.v === null).length;
+  assert.equal(gaps([day("2026-09-24"), day("2026-09-29")]), 0, "9/24（四）→ 9/29（二）是連假，不斷");
+  assert.equal(gaps([day("2026-10-22"), day("2026-10-27")]), 0, "10/22 → 10/27 是連假，不斷");
+  assert.equal(gaps([day("2026-11-06"), day("2026-11-09")]), 0, "週末不斷");
+  assert.equal(gaps([day("2027-02-05"), day("2027-02-15")]), 0, "過年長假不斷");
+  assert.equal(gaps([day("2026-11-10"), day("2026-11-12")]), 1, "漏了 11/11（營業日）要斷");
+  assert.equal(gaps([day("2026-09-24"), day("2026-09-30")]), 1, "連假後漏了 9/29 要斷");
+  // 今天還沒收盤的現價（盤中時間）也照日期判斷
+  const live = { t: Date.parse("2026-12-03T10:30:00+08:00"), v: 2 };
+  assert.equal(gaps([day("2026-12-02"), live]), 0);
+});
+
+test("走勢圖 30 天以上用營業日曆斷線，讀不到日曆才退回 4 天", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("chartPoints(points, range.source)"));
+  assert.ok(src.includes("insertDailyGaps(points, isBusinessDay) : insertGaps(points, GAP_MS[source])"));
+});

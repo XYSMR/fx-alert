@@ -430,3 +430,99 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-danger-text { color: var(--red); }
 .v2-flash { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--green-bg); color: var(--green); font-size: 14px; font-weight: 500; }
 .v2-setting .v2-check { align-self: flex-start; padding-bottom: 0; }
+
+/* =====================================================================
+ * 手機版（新版面 PR 4）：設計稿 8:301（375 寬）；平板（≤ 900px）是過渡
+ * ===================================================================== */
+
+/* 桌機：短的狀態、短的按鈕字、滑動圓點都不顯示 */
+.v2-live-short, .v2-label-short, .v2-kpi-dots { display: none; }
+
+@media (max-width: 900px) {
+  .v2-grid, .v2-grid--settings, .v2-grid--settings:has(.v2-settings.is-open) { grid-template-columns: minmax(0, 1fr); }
+  .v2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-trip-grid--one { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); }
+}
+
+@media (max-width: 640px) {
+  .v2 { padding: 20px 16px 32px; gap: 16px; }
+
+  /* 頁首：品牌下面放短狀態，右邊只有「登入」（設計稿 8:302） */
+  .v2-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "brand action" "live action"; row-gap: 2px; align-items: center; }
+  .v2-brand { grid-area: brand; }
+  .v2-brand-name { font-size: 22px; }
+  .v2-brand-sub { display: none; }
+  .v2-header-right { display: contents; }
+  .v2-live { grid-area: live; font-size: 12px; }
+  .v2-header-right > .v2-btn, .v2-header-right > .v2-link { grid-area: action; justify-self: end; }
+  .v2-who { display: none; }
+  .v2-live-full, .v2-label-full { display: none; }
+  .v2-live-short, .v2-label-short { display: inline; }
+
+  /* 介紹區：直排、按鈕滿版（設計稿 8:310） */
+  .v2-hero { flex-direction: column; align-items: stretch; gap: 10px; padding: 18px; }
+  .v2-hero-title { font-size: 21px; }
+  .v2-hero-desc { font-size: 14px; }
+  .v2-hero-cta { align-items: stretch; text-align: center; }
+  .v2-hero-cta .v2-btn { width: 100%; justify-content: center; padding: 10px 16px; }
+
+  /* 常用幣別：左右滑＋圓點（設計稿 8:315、8:346） */
+  .v2-kpis {
+    display: flex;
+    gap: 12px;
+    margin: 0 -16px;
+    padding: 0 16px 2px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 16px;
+    scrollbar-width: none;
+  }
+  .v2-kpis::-webkit-scrollbar { display: none; }
+  .v2-kpi { flex: 0 0 200px; scroll-snap-align: start; }
+  .v2-kpi-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+  .v2-kpi-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
+  .v2-kpi-dot[data-on="true"] { background: var(--blue); }
+
+  /* 走勢圖：期間在標題下面、圖改矮（設計稿 8:351） */
+  .v2-card { padding: 20px 16px; }
+  .v2-chart .v2-card-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .v2-chart-box { height: 150px; }
+
+  /* 全部幣別：名稱可以換行；訪客不顯示「設定提醒」欄（設計稿 8:398） */
+  .v2-list { padding: 20px 12px; }
+  .v2-row { gap: 8px; padding: 10px 4px; flex-wrap: wrap; }
+  .v2-row-main { gap: 8px; }
+  .v2-row-name { word-break: keep-all; }
+  .v2-row-code { display: block; }
+  /* 常用幣別卡：「較前一營業日」比設計稿的「今天」長，迷你走勢放不下時換到下一行，不壓到文字 */
+  .v2-kpi-bottom { flex-wrap: wrap; row-gap: 6px; }
+  .v2-kpi-spark { margin-left: auto; }
+  .v2-list:not(.v2-list--me) .v2-row-action { display: none; }
+  .v2-list--me .v2-row-action { width: 100%; text-align: right; }
+
+  /* 頁尾（設計稿 8:447） */
+  .v2-footer-links { gap: 4px 12px; }
+  .v2-footer-links .v2-link, .v2-footer-links .v2-note { font-size: 12px; }
+
+  /* ---------- 登入版（設計稿沒有手機版：同樣原則改成單欄） ---------- */
+  .v2-section-title { font-size: 18px; }
+  .v2-trip-grid, .v2-trip-grid--one { grid-template-columns: minmax(0, 1fr); }
+  .v2-trip-add { padding: 16px; }
+  .v2-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .v2-trip-meta { flex-wrap: wrap; }
+
+  /* 到價提醒一列：第一行 國旗・名稱・狀態；第二行 目標・距離・編輯 */
+  .v2-rule-main {
+    grid-template-columns: 36px auto minmax(0, 1fr) auto;
+    grid-template-areas: "flag name name pill" ". target distance edit";
+    row-gap: 4px;
+    column-gap: 10px;
+  }
+  .v2-rule-main > .v2-flag { grid-area: flag; }
+  .v2-rule-main > .v2-rule-name { grid-area: name; }
+  .v2-rule-main > .v2-rule-target { grid-area: target; }
+  .v2-rule-main > .v2-rule-distance { grid-area: distance; text-align: left; }
+  .v2-rule-main > .v2-pill { grid-area: pill; justify-self: end; }
+  .v2-rule-main > .v2-link { grid-area: edit; justify-self: end; }
+  .v2-check { align-self: flex-start; padding-bottom: 0; }
+}

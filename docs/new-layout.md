@@ -102,62 +102,89 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 - 刪除我的帳號：頁尾紅字，原地展開；輸入確認文字才能按；和舊版共用 `account.js` 的 `runDeleteAccount`。
   說明多寫了「換匯計畫」（旅程會跟著刪除：`trips.user_id → profiles on delete cascade`）。
 
-## 開放計畫（草稿，2026-12-03；PM 看過再決定，還沒有執行任何一步）
+## 開放計畫（2026-12-03 PM 決定；每一步執行前照慣例先確認）
 
-新版面的 PR 都已完成（#67～#76）。這一節回答三件事：12/12 檢查點要確認什麼、用什麼方式開放、出問題怎麼馬上切回舊版。
-標「**待決定**」的是需要 PM 決定的地方。
+新版面的 PR 都已完成（#67～#76）。這一節是開放的順序、每一步的檢查、出問題怎麼切回舊版，以及最後怎麼移除舊版。
+
+### PM 的決定（2026-12-03）
+
+| # | 問題 | 決定 |
+|---|---|---|
+| 1 | 一般使用者什麼時候開 | **12/16（Demo 之後）**。Demo 當天用 admin 帳號展示新版（只有 admin 看得到，不影響 A10 實驗的數字） |
+| 2 | 分階段還是直接 rollout 100 | **依角色分階段** |
+| 3 | 訪客要不要看到新版 | **要**，做 V1；排在階段 2 之後，觀察幾天沒問題再開放 |
+| 4 | 要不要 V2（`?layout=v1`） | **要** |
+| 5 | 階段 1 的 beta | PM 的兩位組員（帳號由 PM 提供） |
+| — | 最後一步 | 全面開放、穩定兩週後，**移除舊版程式和 new_layout flag**（階段 4） |
 
 ### 開放前要知道的兩個限制
 
-1. **訪客現在看不到新版。** `layout.js` 的規則：登入時看 `new_layout` flag；訪客只看「這台裝置有沒有記住新版」
-   （記住的條件是曾經用 flag 開啟的帳號登入過）。資料庫的 flag 判斷不了訪客，所以就算 rollout 開到 100，
-   **沒登入過的訪客永遠是舊版**。要開放給訪客，需要先做一個小 PR（見下方「方式」的 V1）。
+1. **訪客現在看不到新版。** `layout.js` 對訪客只看「這台裝置有沒有記住新版」（曾經用 flag 開啟的帳號登入過）。
+   資料庫的 flag 判斷不了訪客，rollout 100 也一樣，所以要做 V1（階段 3）。
 2. **和 A10 實驗撞期。** quick_target 的 rollout 是 12/06 20% → 12/10 50% → 12/15 Demo 100%（`docs/rollout-plan.md`），
-   HDD 報表算的是一般使用者（`role = 'user'`）建立旅程、設定提醒的比例。新版把整個畫面換掉，
-   如果在實驗期間開給一般使用者，H1／H2 的變化分不出是快速選項還是新畫面造成的。
-   **建議：一般使用者在 12/15 Demo 之後才開**；Demo 當天用 admin 帳號展示新版（只有 admin 看得到，不影響實驗數字）。
-   → **待決定**
+   HDD 報表只算一般使用者（`role = 'user'`）。新版把整個畫面換掉，所以一般使用者等 Demo 之後（12/16）才開；
+   admin、beta 不算進報表，階段 0、1 不影響實驗。
 
-### 1. 12/12 檢查點（全部打勾才往下一步）
+### 階段
+
+| 階段 | 日期 | 誰看得到 | 設定 | 進下一階段的條件 |
+|---|---|---|---|---|
+| 0 | 現在 | admin | `true / 0 / {admin}`（已執行，見修改紀錄） | 12/12 檢查點全部通過、V2 已合併 |
+| 1 | 12/12 | admin＋兩位組員 | 組員設成 beta；`allowed_roles = {admin,beta}` | 到 12/16 沒有問題回報、console 沒有錯誤 |
+| 2 | 12/16 | 所有登入的人 | `rollout = 100` | 觀察幾天（建議 3 天）沒有問題、沒拉過 kill switch；V1 已合併 |
+| 3 | 2 之後 | 加上訪客 | V1 的公開開關打開 | 穩定兩週 |
+| 4 | 3＋兩週 | — | 移除舊版程式和 new_layout flag | 見下方「階段 4」 |
+
+### 要先做的小 PR
+
+| PR | 內容 | 什麼時候合併 |
+|---|---|---|
+| **V2** | 網址參數 `?layout=v1`：打開就用舊版，並忘掉這台裝置記住的新版（之後登入照 flag 判斷）；有測試 | **12/12 檢查點之前**（kill switch 的補強，階段 1 開始前就要有） |
+| **V1** | `build-site` 把「new_layout 對所有人開啟」（`enabled = true` 且 `rollout = 100`）寫進 `data.json` 的公開欄位；`layout.js` 讀到就讓訪客也用新版；關掉時訪客下一次產生網站資料後回到舊版；公開欄位不含任何個人資料；有測試 | 階段 2 之後、階段 3 之前 |
+
+### 1. 12/12 檢查點（全部打勾才進階段 1）
 
 | # | 項目 | 怎麼確認 | 負責 |
 |---|---|---|---|
-| C1 | 程式都已合併部署 | #67～#76 合併、main 的 CI 和 deploy-pages 成功；正式網站的 `layout2.js` 是最新版 | Claude |
-| C2 | 真機：手機 | iPhone Safari（含加到主畫面）、Android Chrome，375 左右寬：訪客版、登入版各看一次，沒有超出畫面、沒有壓字 | PM（截圖） |
+| C1 | 程式都已合併部署 | #67～#76、V2 合併；main 的 CI 和 deploy-pages 成功；正式網站的 `layout2.js` 是最新版 | Claude |
+| C2 | 真機：手機 | iPhone Safari（含加到主畫面）、Android Chrome：訪客版、登入版各看一次，沒有超出畫面、沒有壓字 | PM（截圖） |
 | C3 | 真機：電腦 | Chrome、Edge（Windows）1280 寬：訪客版、登入版 | PM |
-| C4 | 正式專案冒煙測試（admin） | 用測試資料各做一次再刪掉：建立旅程→記錄換匯→編輯→刪除；新增提醒（含快速選項）→編輯→刪除；Email 關再開；通知時段改再改回。結束後唯讀 SQL 確認 admin 的資料和開始前一樣 | Claude（PM 確認後操作） |
-| C5 | 舊版沒有被影響 | 用一般帳號（或登出的電腦）看舊版：設定提醒、旅程、刪除帳號流程都正常（#71 的重構也在舊版） | PM |
+| C4 | 正式專案冒煙測試（admin） | 用測試資料各做一次再刪掉：建立旅程→記錄換匯→編輯→刪除；新增提醒（含快速選項）→編輯→刪除；Email 關再開；通知時段改再改回。前後各跑一次唯讀 SQL，確認 admin 的資料一樣 | Claude（PM 確認後操作） |
+| C5 | 舊版沒有被影響 | 用一般帳號（或登出的電腦）看舊版：設定提醒、旅程、刪除帳號流程正常（#71 的重構也在舊版） | PM |
 | C6 | 資料正確 | 狀態列「資料正常」；走勢 7 天（牌告）／30 天以上（營業日收盤價，沒有週末）；全部幣別的 30 天變動和走勢標題一致 | Claude |
 | C7 | 用語 | 前端用語檢查（CI）通過；畫面上沒有「建議、該換、划算」等字；換匯計畫附「僅供參考，不保證未來匯率走勢」 | CI＋Claude |
 | C8 | 無障礙 | 鍵盤 Tab 走一遍：焦點框看得到；選中的幣別有 aria-pressed／aria-current；原地確認可以用鍵盤取消 | Claude |
 | C9 | 錯誤 | 正式網站 console 沒有錯誤（登入、登出、切換幣別、四個期間） | Claude |
-| C10 | 退路演練 | 在 **staging** 實際演練一次下面「3. 切回舊版」的步驟，記下生效時間 | Claude（PM 確認 SQL 後執行） |
+| C10 | 退路演練 | 在 **staging** 演練一次「切回舊版」（kill switch＋`?layout=v1`），記下生效時間 | Claude（PM 確認 SQL 後執行） |
 
-任何一項沒過：new_layout 維持只開給 admin，Demo 用舊版或用 admin 帳號展示新版，修好再重新檢查。
+任何一項沒過：維持階段 0，Demo 用 admin 帳號展示新版或改用舊版，修好再重新檢查。
 
-### 2. 開放的方式
+### 階段 1 的前置作業（兩位組員）
 
-使用者很少（正式專案目前 admin 1、user 5、beta 0），用百分比分階段（20%、50%）每一階段只有一兩個人，
-看不出差別，分桶也沒有意義。比較實際的是「依角色分階段」，每一階段都能馬上切回：
+1. **Google 登入的發布狀態**：PM 到 Google Cloud Console（正式專案用的 OAuth 用戶端）→ OAuth 同意畫面，確認「發布狀態」。
+   如果是 **Testing**，只有「測試使用者」名單裡的帳號能登入：先把兩位組員的 Gmail 加進測試使用者（PM 操作；Gmail 不寫進 repo）。
+2. **組員各登入正式網站一次**：登入才會建立 `profiles`；之後唯讀 SQL 確認多了兩個 user（只看數量，不列 Email）。
+3. **設成 beta**：正式專案 SQL Editor，`where` 只對這兩個帳號、`returning` 只回角色和筆數；先截圖給 PM 確認是 fx-alert（PRODUCTION）再執行。
+4. **開 beta**：`update public.feature_flags set allowed_roles = '{admin,beta}' where flag = 'new_layout' returning …`（同樣先截圖確認）。
+5. 修改紀錄補兩列（角色、flag），請組員重新整理確認看到新版。
 
-| 階段 | 日期（建議） | 誰看得到 | 設定 | 進下一階段的條件 |
-|---|---|---|---|---|
-| 0 | 現在 | admin | `true / 0 / {admin}` | 12/12 檢查點全部通過 |
-| 1 | 12/12 | admin＋組員（beta） | `allowed_roles = {admin,beta}`；需要先把組員的帳號設成 beta | 2 天沒有問題回報、console 沒有錯誤 |
-| 2 | **12/16（Demo 之後）** | 所有登入的人 | `rollout = 100` | 3 天沒有問題、kill switch 沒拉過 |
-| 3 | 2 之後 | 訪客也看得到 | 需要 V1 的小 PR | 同上 |
+### 2. 每一階段的 SQL（正式專案，都先截圖確認再執行）
 
-**V1：讓訪客也看得到新版（要另開小 PR，Demo 前不做）**
-- 做法：`build-site` 把 `new_layout` 對所有人的開關（`enabled = true` 且 `rollout = 100`）寫進 `data.json` 的公開欄位，
-  `layout.js` 讀到就讓訪客也用新版；kill switch 關掉時，下一次產生網站資料（最多約 30 分鐘）訪客就回到舊版。
-- 也可以不做：訪客一直是舊版，登入後才看到新版。→ **待決定**
+```sql
+-- 階段 1：加上 beta
+update public.feature_flags set allowed_roles = '{admin,beta}' where flag = 'new_layout'
+returning flag, enabled, rollout, allowed_roles, updated_at;
 
-**另一個做法：直接 rollout 100**（12/16 一次開給所有登入的人，跳過階段 1）。
-優點是快；缺點是組員沒有先在自己的帳號上用過。→ **待決定**（建議照上表分階段）
+-- 階段 2：所有登入的人
+update public.feature_flags set rollout = 100 where flag = 'new_layout'
+returning flag, enabled, rollout, allowed_roles, updated_at;
+```
+
+階段 3 不另外下 SQL：V1 合併後，`enabled = true` 且 `rollout = 100` 時訪客就會看到新版（下一次產生網站資料後）。
 
 ### 3. 出問題時怎麼馬上切回舊版
 
-**緊急關閉（kill switch）**：正式專案 SQL Editor（照慣例先截圖確認是 fx-alert（PRODUCTION）、有 `where flag = 'new_layout'`）
+**緊急關閉（kill switch）**：正式專案 SQL Editor（先截圖確認是 fx-alert（PRODUCTION）、有 `where flag = 'new_layout'`）
 
 ```sql
 update public.feature_flags set enabled = false where flag = 'new_layout'
@@ -166,32 +193,45 @@ returning flag, enabled, rollout, allowed_roles, updated_at;
 
 | 誰 | 什麼時候回到舊版 |
 |---|---|
-| 登入中的人 | 重新整理頁面就是舊版（flag 每次載入都重新讀） |
-| 曾經用新版登入過、現在是登出狀態的裝置 | **下一次登入才會回到舊版**（這台裝置記住了新版） |
-| 訪客（V1 做了之後） | 下一次產生網站資料後（check-rates 每 30 分鐘呼叫 deploy-pages；急的話手動 Run deploy-pages；GitHub Pages 另有約 10 分鐘快取） |
-
-第二列是已知限制。要讓它也馬上生效，建議另外加一個小改動（→ **待決定**）：
-- **V2：網址參數 `?layout=v1`**：打開就用舊版並忘掉這台裝置的紀錄；出事時可以直接把這個網址給使用者。
-- 或在 V1 的公開欄位加「強制舊版」：kill switch 時連登出的裝置也回到舊版（同樣最多約 30 分鐘）。
+| 登入中的人 | 重新整理頁面（flag 每次載入都重新讀） |
+| 用新版登入過、現在登出的裝置 | 下一次登入；**急的話給他 `https://xysmr.github.io/fx-alert/?layout=v1`**（V2） |
+| 訪客（V1 之後） | 下一次產生網站資料後（check-rates 每 30 分鐘呼叫 deploy-pages；急的話手動 Run deploy-pages；GitHub Pages 另有約 10 分鐘快取） |
 
 **如果是程式本身壞掉（關 flag 不夠，例如舊版也受影響）：**
 1. revert 出問題的 PR（GitHub 的 Revert 按鈕 → 新 PR → CI → 合併），deploy-pages 約 3～5 分鐘重新部署
 2. #71（store.js 重構）是唯一會影響舊版的 PR，必要時單獨 revert（沒有資料庫變更）
 
-**每次切換都要記錄**：在 `docs/rollout-plan.md` 的 new_layout 修改紀錄補一列（時間、修改、核准人、原因），
-群組通知，開 issue 記原因。
+**每次切換都要記錄**：`docs/rollout-plan.md` 的 new_layout 修改紀錄補一列（時間、修改、核准人、原因），群組通知，開 issue 記原因。
 
-### 要 PM 決定的事
+### 4. 階段 4：移除舊版程式和 new_layout flag（全面開放、穩定兩週後）
 
-1. 一般使用者什麼時候開：12/12 檢查點後馬上，還是 **Demo 之後（12/16，建議）**
-2. 分階段（admin → 加 beta → 所有登入的人，建議）還是直接 rollout 100
-3. 訪客要不要也看到新版（要做 V1 的小 PR），還是只有登入後才是新版
-4. 要不要加 V2（`?layout=v1` 網址參數），讓 kill switch 對登出的裝置也馬上生效
-5. 階段 1 要不要把組員設成 beta（需要知道是哪幾個帳號，SQL 截圖確認後執行）
+**開始的條件（全部成立）**
+- 階段 3（訪客也是新版）已經穩定兩週：沒拉過 kill switch、沒有未解決的新版面 issue
+- 這兩週 `?layout=v1` 沒有被當成日常使用的方式（有人一直需要舊版，就表示新版還缺東西）
+- A10 實驗已經結束、報告已經交（移除舊版會改到 `account.js`、`trips.js` 記錄事件的地方）
+
+**步驟（每一步一個 PR，都可以單獨 revert）**
+
+| 步驟 | 內容 | 注意 |
+|---|---|---|
+| R1 | 移除舊版畫面：`index.html` 舊版的區塊、`app.js` 畫舊版的部分、`account.js`／`trips.js` 畫舊版表單的部分、`style.css` 只給舊版用的規則 | 保留新版也在用的：`app.js` 讀 `data.json` 和計算的函式、`account.js` 的登入流程和 `lib`、`trips.js` 的 `lib`、`push.js`、`store.js`；A10 事件改由新版記錄（exposed 也要搬） |
+| R2 | 移除版面切換：`layout.js`、`<html data-layout>`、`v2.css` 裡 `html[data-layout="v2"]` 的切換規則、`?layout=v1`、V1 的公開欄位 | 部署清單（deploy-pages 的 Assemble）和 `test_every_local_file_the_pages_use_is_deployed` 一起改 |
+| R3 | 移除 new_layout flag：新的 migration 刪掉 `feature_flags` 的那一列（走 deploy-migrations，先 staging 再正式，正式要核准）；`flags.js` 的清單、`supabase/staging/feature_flags.sql`、相關測試 | migration 檔名用實際建立時間；revert = 新的 migration 把那一列加回來 |
+| R4 | 文件：`docs/new-layout.md` 改成「已完成」、`docs/rollout-plan.md` 的 new_layout 一節結案、README 的結構說明 | — |
+
+**每一步的檢查項目**
+- 全部測試通過（Python、資料庫、前端、ruff）；被移除的功能，對應的測試一起移除，其他測試不能改預期
+- **staging 手動走一遍所有寫入**（和 3-0 一樣：Email、時段、新增／修改／刪除提醒、A10 事件、建立旅程、記錄／刪除換匯、修改／刪除旅程、刪除帳號），列出結果
+- A10 事件：exposed、trip_created、quick_target_clicked、alert_saved 都還會記錄（唯讀 SQL 對照）
+- 真機：iPhone、Android、電腦各看一次訪客版和登入版
+- 正式網站 console 沒有錯誤、沒有 404（舊檔案移除後，瀏覽器快取的舊頁面可能還會引用，至少觀察一天）
+- 用語檢查、CSP 不變、沒有新的外部套件
 
 ## 之後的待辦
 
+- V2：`?layout=v1`（12/12 檢查點之前）
+- V1：訪客的新版面公開開關（階段 2 之後）
+- 階段 4：全面開放、穩定兩週後移除舊版程式和 new_layout flag（R1～R4）
 - `flag_changes` 表：用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間（Demo 後）
-
 - 在走勢圖上拖拉目標線（Demo 後；Demo 前只畫靜態的目標虛線，標籤不寫「上下拖拉可調整」）
 - 反向試算（外幣換台幣）

@@ -1,0 +1,1265 @@
+TAP version 13
+# Subtest: quick targets use valid quote ticks, with no duplicate or misleading low-rate options
+ok 1 - quick targets use valid quote ticks, with no duplicate or misleading low-rate options
+  ---
+  duration_ms: 3.1304
+  ...
+# Subtest: parseDec / formatDec 用整數算，沒有浮點誤差
+ok 2 - parseDec / formatDec 用整數算，沒有浮點誤差
+  ---
+  duration_ms: 1.2293
+  ...
+# Subtest: decimalsOf 依銀行報價的位數，沒有就當 4 位
+ok 3 - decimalsOf 依銀行報價的位數，沒有就當 4 位
+  ---
+  duration_ms: 0.3721
+  ...
+# Subtest: 沒填回升門檻 = 目標價的 0.5%，四捨五入到報價單位 0.0001、至少 0.0001（和資料庫、Python 一樣）
+ok 4 - 沒填回升門檻 = 目標價的 0.5%，四捨五入到報價單位 0.0001、至少 0.0001（和資料庫、Python 一樣）
+  ---
+  duration_ms: 0.2501
+  ...
+# Subtest: 越南盾、印尼盾：回升價格、顯示的價格都是牌告的 4 位小數（不會出現 0.0015075）
+ok 5 - 越南盾、印尼盾：回升價格、顯示的價格都是牌告的 4 位小數（不會出現 0.0015075）
+  ---
+  duration_ms: 2.041
+  ...
+# Subtest: 進階設定的白話說明：報價位數 + 比門檻大的最小報價
+ok 6 - 進階設定的白話說明：報價位數 + 比門檻大的最小報價
+  ---
+  duration_ms: 0.2581
+  ...
+# Subtest: validateTarget
+ok 7 - validateTarget
+  ---
+  duration_ms: 0.4449
+  ...
+# Subtest: validateBuffer：空白 = 自動；最多目標價的 10%
+ok 8 - validateBuffer：空白 = 自動；最多目標價的 10%
+  ---
+  duration_ms: 0.5421
+  ...
+# Subtest: validateBuffer：至少一個報價單位 0.0001、最多 4 位小數
+ok 9 - validateBuffer：至少一個報價單位 0.0001、最多 4 位小數
+  ---
+  duration_ms: 0.7828
+  ...
+# Subtest: 目標價和現價差超過 30% 要再確認（防止打錯小數點）
+ok 10 - 目標價和現價差超過 30% 要再確認（防止打錯小數點）
+  ---
+  duration_ms: 0.7906
+  ...
+# Subtest: 新增提醒的幣別選單只列出還沒設定過的
+ok 11 - 新增提醒的幣別選單只列出還沒設定過的
+  ---
+  duration_ms: 0.5092
+  ...
+# Subtest: personalCurrencies：只有設定過的幣別有目標，用語和介面改版一致
+ok 12 - personalCurrencies：只有設定過的幣別有目標，用語和介面改版一致
+  ---
+  duration_ms: 0.6235
+  ...
+# Subtest: personalCurrencies：已通知、停用、Email 關閉
+ok 13 - personalCurrencies：已通知、停用、Email 關閉
+  ---
+  duration_ms: 0.4211
+  ...
+# Subtest: 錯誤訊息不顯示技術細節
+ok 14 - 錯誤訊息不顯示技術細節
+  ---
+  duration_ms: 0.2365
+  ...
+# Subtest: 確認文字：和 Edge Function 共用同一份案例
+ok 15 - 確認文字：和 Edge Function 共用同一份案例
+  ---
+  duration_ms: 1.5364
+  ...
+# Subtest: 刪除失敗的提示：登入太久要重新登入
+ok 16 - 刪除失敗的提示：登入太久要重新登入
+  ---
+  duration_ms: 0.1754
+  ...
+# Subtest: isAccountGone：讀不到自己的 profile、或寫入時外鍵錯誤，代表帳號已不存在
+ok 17 - isAccountGone：讀不到自己的 profile、或寫入時外鍵錯誤，代表帳號已不存在
+  ---
+  duration_ms: 0.1487
+  ...
+# Subtest: addOptions：常用 → 其他，已設定的幣別不列；預設選正在看的幣別
+ok 18 - addOptions：常用 → 其他，已設定的幣別不列；預設選正在看的幣別
+  ---
+  duration_ms: 0.5147
+  ...
+# Subtest: sortRules：依兆豐牌告順序
+ok 19 - sortRules：依兆豐牌告順序
+  ---
+  duration_ms: 0.2999
+  ...
+# Subtest: suggestTarget：比現價低約 2%，對齊 0.0001，至少低一格
+ok 20 - suggestTarget：比現價低約 2%，對齊 0.0001，至少低一格
+  ---
+  duration_ms: 0.3057
+  ...
+# Subtest: tickHint：越南盾、印尼盾說明一格有多大，其他幣別不顯示
+ok 21 - tickHint：越南盾、印尼盾說明一格有多大，其他幣別不顯示
+  ---
+  duration_ms: 0.3717
+  ...
+# Subtest: 越南盾提醒的卡片：目標、回升門檻都是 4 位小數
+ok 22 - 越南盾提醒的卡片：目標、回升門檻都是 4 位小數
+  ---
+  duration_ms: 1.2527
+  ...
+# Subtest: windowOptions：00:00 到 23:30，每 30 分鐘
+ok 23 - windowOptions：00:00 到 23:30，每 30 分鐘
+  ---
+  duration_ms: 0.2921
+  ...
+# Subtest: notifyWindow／windowLabel：預設 08:00–22:00，跨午夜、全天
+ok 24 - notifyWindow／windowLabel：預設 08:00–22:00，跨午夜、全天
+  ---
+  duration_ms: 0.319
+  ...
+# Subtest: inWindow：一律用台灣時間判斷（含開始、不含結束），和 Python 一樣
+ok 25 - inWindow：一律用台灣時間判斷（含開始、不含結束），和 Python 一樣
+  ---
+  duration_ms: 0.357
+  ...
+# Subtest: 時段外到價：卡片說明「不在通知時段，時段開始後再判斷」，並標示台灣時間
+ok 26 - 時段外到價：卡片說明「不在通知時段，時段開始後再判斷」，並標示台灣時間
+  ---
+  duration_ms: 0.5023
+  ...
+# Subtest: children：拿掉 null、undefined、false，其他保留（0、空字串也保留）
+ok 27 - children：拿掉 null、undefined、false，其他保留（0、空字串也保留）
+  ---
+  duration_ms: 0.373
+  ...
+# Subtest: 設定頁：可能是 null 的區塊都經過 children()，不會把 null 印成文字（web_push 關閉時推播區塊是 null）
+ok 28 - 設定頁：可能是 null 的區塊都經過 children()，不會把 null 印成文字（web_push 關閉時推播區塊是 null）
+  ---
+  duration_ms: 2.197
+  ...
+# Subtest: 新版面用的接口：FxAccount 多了 logout、client、calendar、record、refresh；登入狀態變了發 fx:session
+ok 29 - 新版面用的接口：FxAccount 多了 logout、client、calendar、record、refresh；登入狀態變了發 fx:session
+  ---
+  duration_ms: 2.4303
+  ...
+# Subtest: dataUrl 只接受站內 .json 檔名
+ok 30 - dataUrl 只接受站內 .json 檔名
+  ---
+  duration_ms: 1.8183
+  ...
+# Subtest: previewPublic：?public=1 才模擬沒登入的公開頁面
+ok 31 - previewPublic：?public=1 才模擬沒登入的公開頁面
+  ---
+  duration_ms: 0.3304
+  ...
+# Subtest: previewNow：?now= 指定台灣時間，格式不對就忽略
+ok 32 - previewNow：?now= 指定台灣時間，格式不對就忽略
+  ---
+  duration_ms: 2.2091
+  ...
+# Subtest: formatTime / formatDate 一律台灣時間
+ok 33 - formatTime / formatDate 一律台灣時間
+  ---
+  duration_ms: 0.3694
+  ...
+# Subtest: timeAgo
+ok 34 - timeAgo
+  ---
+  duration_ms: 0.4542
+  ...
+# Subtest: formatPct：小數 1 位四捨五入，不到 0.1% 另外寫
+ok 35 - formatPct：小數 1 位四捨五入，不到 0.1% 另外寫
+  ---
+  duration_ms: 0.2737
+  ...
+# Subtest: unitHint：換算單位依匯率大小自動決定
+ok 36 - unitHint：換算單位依匯率大小自動決定
+  ---
+  duration_ms: 1.1778
+  ...
+# Subtest: cardView：等待中
+ok 37 - cardView：等待中
+  ---
+  duration_ms: 0.6417
+  ...
+# Subtest: cardView：等待中但距離不到 0.1%
+ok 38 - cardView：等待中但距離不到 0.1%
+  ---
+  duration_ms: 0.606
+  ...
+# Subtest: cardView：已低於目標、已寄信
+ok 39 - cardView：已低於目標、已寄信
+  ---
+  duration_ms: 0.8744
+  ...
+# Subtest: cardView：已通知過，但回升到目標和門檻之間 → 不能說「已低於目標」
+ok 40 - cardView：已通知過，但回升到目標和門檻之間 → 不能說「已低於目標」
+  ---
+  duration_ms: 0.5388
+  ...
+# Subtest: cardView：剛好等於回升門檻，還是「之間」那一種
+ok 41 - cardView：剛好等於回升門檻，還是「之間」那一種
+  ---
+  duration_ms: 0.318
+  ...
+# Subtest: cardView：已通知過，匯率已超過門檻（等下次檢查）
+ok 42 - cardView：已通知過，匯率已超過門檻（等下次檢查）
+  ---
+  duration_ms: 0.193
+  ...
+# Subtest: cardView：等待中但已達目標（還沒輪到檢查）
+ok 43 - cardView：等待中但已達目標（還沒輪到檢查）
+  ---
+  duration_ms: 0.1737
+  ...
+# Subtest: 卡片和詳細資訊不出現專有名詞
+ok 44 - 卡片和詳細資訊不出現專有名詞
+  ---
+  duration_ms: 0.4895
+  ...
+# Subtest: inCheckHours：從第一次檢查 09:05 到 16:30，平日
+ok 45 - inCheckHours：從第一次檢查 09:05 到 16:30，平日
+  ---
+  duration_ms: 0.4045
+  ...
+# Subtest: nextCheck：今天、明天、週一
+ok 46 - nextCheck：今天、明天、週一
+  ---
+  duration_ms: 0.325
+  ...
+# Subtest: isStale：只有檢查時段內、超過 2 小時沒更新才算
+ok 47 - isStale：只有檢查時段內、超過 2 小時沒更新才算
+  ---
+  duration_ms: 0.5188
+  ...
+# Subtest: statusLine：正常 / 過期 / 失敗 / 非檢查時段 / 沒資料
+ok 48 - statusLine：正常 / 過期 / 失敗 / 非檢查時段 / 沒資料
+  ---
+  duration_ms: 0.492
+  ...
+# Subtest: yRange：一定包含目標價（就算匯率離目標很遠）
+ok 49 - yRange：一定包含目標價（就算匯率離目標很遠）
+  ---
+  duration_ms: 0.4666
+  ...
+# Subtest: yRange：範圍對齊整齊的刻度間距
+ok 50 - yRange：範圍對齊整齊的刻度間距
+  ---
+  duration_ms: 1.1845
+  ...
+# Subtest: markerIndexes：現在、最高、最低
+ok 51 - markerIndexes：現在、最高、最低
+  ---
+  duration_ms: 0.3656
+  ...
+# Subtest: chartSummary
+ok 52 - chartSummary
+  ---
+  duration_ms: 0.5899
+  ...
+# Subtest: yRange：小波動至少顯示現價上下 1%，0.3% 的變動不會看起來像暴跌
+ok 53 - yRange：小波動至少顯示現價上下 1%，0.3% 的變動不會看起來像暴跌
+  ---
+  duration_ms: 0.3991
+  ...
+# Subtest: formatChange / periodChange：期間變動百分比
+ok 54 - formatChange / periodChange：期間變動百分比
+  ---
+  duration_ms: 0.2405
+  ...
+# Subtest: historyWindow：資料不滿 30 天時標示從哪天開始累積
+ok 55 - historyWindow：資料不滿 30 天時標示從哪天開始累積
+  ---
+  duration_ms: 0.2866
+  ...
+# Subtest: timeTicks：依實際時間排列，刻度對齊台灣時間，不重複日期
+ok 56 - timeTicks：依實際時間排列，刻度對齊台灣時間，不重複日期
+  ---
+  duration_ms: 0.7515
+  ...
+# Subtest: 走勢點的位置跟實際時間成正比：8 分鐘和 8 小時的間隔不一樣寬
+ok 57 - 走勢點的位置跟實際時間成正比：8 分鐘和 8 小時的間隔不一樣寬
+  ---
+  duration_ms: 7.9177
+  ...
+# Subtest: parseAmount：接受千分位，拒絕不合理的輸入
+ok 58 - parseAmount：接受千分位，拒絕不合理的輸入
+  ---
+  duration_ms: 0.9536
+  ...
+# Subtest: converterView：還沒到目標 → 等到目標價可以多拿
+ok 59 - converterView：還沒到目標 → 等到目標價可以多拿
+  ---
+  duration_ms: 0.4285
+  ...
+# Subtest: converterView：已經比目標划算 → 現在換比較多
+ok 60 - converterView：已經比目標划算 → 現在換比較多
+  ---
+  duration_ms: 0.1809
+  ...
+# Subtest: converterView：韓元、沒有匯率、沒輸入金額
+ok 61 - converterView：韓元、沒有匯率、沒輸入金額
+  ---
+  duration_ms: 0.1412
+  ...
+# Subtest: 開關關閉（或沒有 config.js）時：不載入 supabase-js、不顯示登入、目標價照舊來自 data.json
+ok 62 - 開關關閉（或沒有 config.js）時：不載入 supabase-js、不顯示登入、目標價照舊來自 data.json
+  ---
+  duration_ms: 0.3849
+  ...
+# Subtest: 開關開啟但設定不合法時也維持關閉（例如誤放 secret key）
+ok 63 - 開關開啟但設定不合法時也維持關閉（例如誤放 secret key）
+  ---
+  duration_ms: 1.1339
+  ...
+# Subtest: 開關開啟：載入 supabase-js、顯示登入，目標價改從 Supabase 讀
+ok 64 - 開關開啟：載入 supabase-js、顯示登入，目標價改從 Supabase 讀
+  ---
+  duration_ms: 0.2025
+  ...
+# Subtest: publicCurrencies：沒登入時拿掉所有個人設定，只留行情
+ok 65 - publicCurrencies：沒登入時拿掉所有個人設定，只留行情
+  ---
+  duration_ms: 0.2341
+  ...
+# Subtest: 沒有目標價：卡片只顯示行情，試算只有「現在換」，走勢摘要不提目標
+ok 66 - 沒有目標價：卡片只顯示行情，試算只有「現在換」，走勢摘要不提目標
+  ---
+  duration_ms: 0.35
+  ...
+# Subtest: 範例資料：全部 18 種幣別，走勢拆到另外的檔案
+ok 67 - 範例資料：全部 18 種幣別，走勢拆到另外的檔案
+  ---
+  duration_ms: 0.3784
+  ...
+# Subtest: currencyGroups：我的提醒 → 常用 → 其他（牌告順序）
+ok 68 - currencyGroups：我的提醒 → 常用 → 其他（牌告順序）
+  ---
+  duration_ms: 0.6012
+  ...
+# Subtest: pickCurrency：網址 \#代碼 → 上次看的 → 第一個
+ok 69 - pickCurrency：網址 \#代碼 → 上次看的 → 第一個
+  ---
+  duration_ms: 0.3823
+  ...
+# Subtest: decodeHistory：還原成 [時間, 4 位小數]，和 Python 的壓縮格式互通
+ok 70 - decodeHistory：還原成 [時間, 4 位小數]，和 Python 的壓縮格式互通
+  ---
+  duration_ms: 3.6072
+  ...
+# Subtest: overviewRows：牌告順序、變動百分比
+ok 71 - overviewRows：牌告順序、變動百分比
+  ---
+  duration_ms: 0.6367
+  ...
+# Subtest: yRange：越南盾、印尼盾這種很小的匯率，刻度不小於 0.0001、不會一整排一樣
+ok 72 - yRange：越南盾、印尼盾這種很小的匯率，刻度不小於 0.0001、不會一整排一樣
+  ---
+  duration_ms: 0.3063
+  ...
+# Subtest: scheduleText：檢查時段、間隔，並說明兩次檢查之間的到價不會通知
+ok 73 - scheduleText：檢查時段、間隔，並說明兩次檢查之間的到價不會通知
+  ---
+  duration_ms: 0.2977
+  ...
+# Subtest: homeRows：只列有目標價的幣別，已到價排最前，其餘依距離由近到遠
+ok 74 - homeRows：只列有目標價的幣別，已到價排最前，其餘依距離由近到遠
+  ---
+  duration_ms: 0.5109
+  ...
+# Subtest: checkStatusRecord：只接受一列、時間和 ok 都正確的資料
+ok 75 - checkStatusRecord：只接受一列、時間和 ok 都正確的資料
+  ---
+  duration_ms: 0.4171
+  ...
+# Subtest: Supabase 讀不到：狀態列用 data.json 的產生時間，不顯示錯誤也不留白
+ok 76 - Supabase 讀不到：狀態列用 data.json 的產生時間，不顯示錯誤也不留白
+  ---
+  duration_ms: 21.06
+  ...
+# Subtest: Supabase 讀得到：用比較新的那一份（check_status 每次檢查都更新）
+ok 77 - Supabase 讀得到：用比較新的那一份（check_status 每次檢查都更新）
+  ---
+  duration_ms: 4.004
+  ...
+# Subtest: 剛部署完：狀態列顯示 check_status 的檢查時間，不是 data.json 的產生時間
+ok 78 - 剛部署完：狀態列顯示 check_status 的檢查時間，不是 data.json 的產生時間
+  ---
+  duration_ms: 0.4828
+  ...
+# Subtest: 24 小時檢查：狀態列不會出現「非檢查時段」，半夜也會發現資料過期
+ok 79 - 24 小時檢查：狀態列不會出現「非檢查時段」，半夜也會發現資料過期
+  ---
+  duration_ms: 0.5251
+  ...
+# Subtest: signed-in page exposure emits once per flag in both arms, with no signed-out exposure
+ok 80 - signed-in page exposure emits once per flag in both arms, with no signed-out exposure
+  ---
+  duration_ms: 32.4606
+  ...
+# Subtest: Quick Target ON records one selection per form; it saves only after the explicit Add
+ok 81 - Quick Target ON records one selection per form; it saves only after the explicit Add
+  ---
+  duration_ms: 6.9353
+  ...
+# Subtest: Quick Target OFF ignores shortcut activation and records only successful manual saves
+ok 82 - Quick Target OFF ignores shortcut activation and records only successful manual saves
+  ---
+  duration_ms: 12.6252
+  ...
+# Subtest: a shortcut cannot change the target or record a click during a manual save
+ok 83 - a shortcut cannot change the target or record a click during a manual save
+  ---
+  duration_ms: 15.9613
+  ...
+# Subtest: Trip Plan records a successful creation once and preserves success on a telemetry rejection
+ok 84 - Trip Plan records a successful creation once and preserves success on a telemetry rejection
+  ---
+  duration_ms: 8.407
+  ...
+# Subtest: A completed write from a signed-out form cannot enqueue telemetry
+ok 85 - A completed write from a signed-out form cannot enqueue telemetry
+  ---
+  duration_ms: 5.9245
+  ...
+# Subtest: 每個幣別都有國旗，沒有多餘的檔案
+ok 86 - 每個幣別都有國旗，沒有多餘的檔案
+  ---
+  duration_ms: 3.5206
+  ...
+# Subtest: 國旗是方形 SVG，沒有 script、事件屬性、外部連結或內嵌圖片
+ok 87 - 國旗是方形 SVG，沒有 script、事件屬性、外部連結或內嵌圖片
+  ---
+  duration_ms: 44.9888
+  ...
+# Subtest: 授權：MIT LICENSE 跟著國旗一起放，README 寫明來源、版本和幣別對照
+ok 88 - 授權：MIT LICENSE 跟著國旗一起放，README 寫明來源、版本和幣別對照
+  ---
+  duration_ms: 2.3701
+  ...
+# Subtest: 每個 flag 都問資料庫的 is_feature_on（前端不自己算分桶）
+ok 89 - 每個 flag 都問資料庫的 is_feature_on（前端不自己算分桶）
+  ---
+  duration_ms: 4.4946
+  ...
+# Subtest: 只有 data === true 才算開啟
+ok 90 - 只有 data === true 才算開啟
+  ---
+  duration_ms: 0.6293
+  ...
+# Subtest: 問不到：已上線的 trip_plan 維持開啟，新功能 quick_target、web_push、new_layout 關閉
+ok 91 - 問不到：已上線的 trip_plan 維持開啟，新功能 quick_target、web_push、new_layout 關閉
+  ---
+  duration_ms: 1.7147
+  ...
+# Subtest: 沒登入／登出：全部關閉
+ok 92 - 沒登入／登出：全部關閉
+  ---
+  duration_ms: 0.2914
+  ...
+# Subtest: 結果寫在 <html data-flag-*>
+ok 93 - 結果寫在 <html data-flag-*>
+  ---
+  duration_ms: 0.3154
+  ...
+# Subtest: style.css 對每個 flag 都有隱藏規則，而且預設（不是 on）就隱藏
+ok 94 - style.css 對每個 flag 都有隱藏規則，而且預設（不是 on）就隱藏
+  ---
+  duration_ms: 5.5035
+  ...
+# Subtest: 瀏覽器裡只往全域放 FxFlags
+ok 95 - 瀏覽器裡只往全域放 FxFlags
+  ---
+  duration_ms: 3.8974
+  ...
+# Subtest: flag 載入或清除時發出 fx:flags 事件（layout.js 用它決定版面）
+ok 96 - flag 載入或清除時發出 fx:flags 事件（layout.js 用它決定版面）
+  ---
+  duration_ms: 5.1133
+  ...
+# Subtest: decideLayout：登入照 flag；訪客照這台裝置的紀錄
+ok 97 - decideLayout：登入照 flag；訪客照這台裝置的紀錄
+  ---
+  duration_ms: 5.463
+  ...
+# Subtest: readRemembered／writeRemembered：記住、忘掉；讀寫失敗不出錯
+ok 98 - readRemembered／writeRemembered：記住、忘掉；讀寫失敗不出錯
+  ---
+  duration_ms: 0.8671
+  ...
+# Subtest: effectiveLayout：新版的畫面還沒載入時一律用舊版（不會出現空白頁）
+ok 99 - effectiveLayout：新版的畫面還沒載入時一律用舊版（不會出現空白頁）
+  ---
+  duration_ms: 0.2421
+  ...
+# Subtest: 瀏覽器：沒有新版畫面時，就算 flag 開啟也維持舊版
+ok 100 - 瀏覽器：沒有新版畫面時，就算 flag 開啟也維持舊版
+  ---
+  duration_ms: 8.5958
+  ...
+# Subtest: 瀏覽器：登入且 flag 開 → 新版；登出後訪客畫面也是新版；之後登入 flag 關 → 回舊版並忘掉
+ok 101 - 瀏覽器：登入且 flag 開 → 新版；登出後訪客畫面也是新版；之後登入 flag 關 → 回舊版並忘掉
+  ---
+  duration_ms: 2.7207
+  ...
+# Subtest: 瀏覽器：這台裝置之前記住了 → 一打開（還沒登入）就是新版
+ok 102 - 瀏覽器：這台裝置之前記住了 → 一打開（還沒登入）就是新版
+  ---
+  duration_ms: 3.0035
+  ...
+# Subtest: 瀏覽器裡只往全域放 FxLayout
+ok 103 - 瀏覽器裡只往全域放 FxLayout
+  ---
+  duration_ms: 3.5094
+  ...
+# Subtest: index.html：layout.js 在 flags.js 之前載入、有 v2.css
+ok 104 - index.html：layout.js 在 flags.js 之前載入、有 v2.css
+  ---
+  duration_ms: 1.6185
+  ...
+# Subtest: forcedOldLayout：只有 layout=v1 才算；其他值、沒有參數、壞掉的字串都不算
+ok 105 - forcedOldLayout：只有 layout=v1 才算；其他值、沒有參數、壞掉的字串都不算
+  ---
+  duration_ms: 0.6001
+  ...
+# Subtest: 瀏覽器 ?layout=v1：記住新版的裝置也是舊版，並忘掉紀錄
+ok 106 - 瀏覽器 ?layout=v1：記住新版的裝置也是舊版，並忘掉紀錄
+  ---
+  duration_ms: 2.8222
+  ...
+# Subtest: 瀏覽器 ?layout=v1：這次登入且 flag 開也維持舊版，而且不重新記住新版
+ok 107 - 瀏覽器 ?layout=v1：這次登入且 flag 開也維持舊版，而且不重新記住新版
+  ---
+  duration_ms: 3.8795
+  ...
+# Subtest: 瀏覽器 ?layout=v1 之後，下次打開（沒有參數）照原本的規則
+ok 108 - 瀏覽器 ?layout=v1 之後，下次打開（沒有參數）照原本的規則
+  ---
+  duration_ms: 6.4767
+  ...
+# Subtest: decodeDaily：和 Python compact_daily 對得上（dd 是相差天數、v 是匯率×10000）
+ok 109 - decodeDaily：和 Python compact_daily 對得上（dd 是相差天數、v 是匯率×10000）
+  ---
+  duration_ms: 5.5264
+  ...
+# Subtest: decodeDaily：格式不對時回傳空陣列，不丟錯
+ok 110 - decodeDaily：格式不對時回傳空陣列，不丟錯
+  ---
+  duration_ms: 0.2352
+  ...
+# Subtest: byPopularity：popular_rank 小的在前，沒有排名的照牌告順序排在後面
+ok 111 - byPopularity：popular_rank 小的在前，沒有排名的照牌告順序排在後面
+  ---
+  duration_ms: 0.3811
+  ...
+# Subtest: listRows：收起時跳過常用幣別卡的 4 種，從第 5 個常用幣別開始列 6 種
+ok 112 - listRows：收起時跳過常用幣別卡的 4 種，從第 5 個常用幣別開始列 6 種
+  ---
+  duration_ms: 0.3034
+  ...
+# Subtest: listRows：展開時 18 種全列、照常用排序，包含卡片上的幣別
+ok 113 - listRows：展開時 18 種全列、照常用排序，包含卡片上的幣別
+  ---
+  duration_ms: 0.258
+  ...
+# Subtest: 選中不只靠顏色：卡片 aria-pressed、列的按鈕 aria-current，鍵盤焦點有深色外框
+ok 114 - 選中不只靠顏色：卡片 aria-pressed、列的按鈕 aria-current，鍵盤焦點有深色外框
+  ---
+  duration_ms: 2.8252
+  ...
+# Subtest: initialCode：網址 \#代碼 → 上次選的 → 最常用的
+ok 115 - initialCode：網址 \#代碼 → 上次選的 → 最常用的
+  ---
+  duration_ms: 0.3337
+  ...
+# Subtest: dayChangeText：▲▼ 只表示方向，寫「較前一營業日」，不寫「今天」
+ok 116 - dayChangeText：▲▼ 只表示方向，寫「較前一營業日」，不寫「今天」
+  ---
+  duration_ms: 0.2936
+  ...
+# Subtest: sparkPoints：寬 80、高 28，最高點在上、最低點在下；資料不足時空字串
+ok 117 - sparkPoints：寬 80、高 28，最高點在上、最低點在下；資料不足時空字串
+  ---
+  duration_ms: 0.6902
+  ...
+# Subtest: seriesForRange：7 天用每 30 分鐘的牌告（history），只留區間內的點
+ok 118 - seriesForRange：7 天用每 30 分鐘的牌告（history），只留區間內的點
+  ---
+  duration_ms: 0.711
+  ...
+# Subtest: RANGES：7 天用牌告，30 天以上用每日收盤價（決定：30 天以上看收盤價）
+ok 119 - RANGES：7 天用牌告，30 天以上用每日收盤價（決定：30 天以上看收盤價）
+  ---
+  duration_ms: 0.2644
+  ...
+# Subtest: seriesForRange：30 天用收盤價＋現價
+ok 120 - seriesForRange：30 天用收盤價＋現價
+  ---
+  duration_ms: 0.2806
+  ...
+# Subtest: insertGaps：牌告相隔超過 3 小時、收盤價相隔超過 4 天就斷開；週末（3 天）不斷
+ok 121 - insertGaps：牌告相隔超過 3 小時、收盤價相隔超過 4 天就斷開；週末（3 天）不斷
+  ---
+  duration_ms: 0.2763
+  ...
+# Subtest: rangeChangePct：第一點到最後一點，略過斷開的空值；點不夠時 null
+ok 122 - rangeChangePct：第一點到最後一點，略過斷開的空值；點不夠時 null
+  ---
+  duration_ms: 0.156
+  ...
+# Subtest: 全部幣別的 30 天變動和走勢圖標題用同一份資料、同一個函式
+ok 123 - 全部幣別的 30 天變動和走勢圖標題用同一份資料、同一個函式
+  ---
+  duration_ms: 1.5127
+  ...
+# Subtest: seriesForRange：90 天、1 年用每日收盤價，今天還沒收盤時補上現價
+ok 124 - seriesForRange：90 天、1 年用每日收盤價，今天還沒收盤時補上現價
+  ---
+  duration_ms: 0.4035
+  ...
+# Subtest: rangeSummary：「近 30 天 −1.4%・最高・最低」；點不夠時說資料不足
+ok 125 - rangeSummary：「近 30 天 −1.4%・最高・最低」；點不夠時說資料不足
+  ---
+  duration_ms: 0.321
+  ...
+# Subtest: RANGES：四個期間，預設 30 天
+ok 126 - RANGES：四個期間，預設 30 天
+  ---
+  duration_ms: 0.139
+  ...
+# Subtest: statusView：拿掉符號和括號裡的「多久以前」
+ok 127 - statusView：拿掉符號和括號裡的「多久以前」
+  ---
+  duration_ms: 0.3377
+  ...
+# Subtest: converterModel：台幣 ÷ 匯率，千分位；沒有資料時給說明
+ok 128 - converterModel：台幣 ÷ 匯率，千分位；沒有資料時給說明
+  ---
+  duration_ms: 0.6745
+  ...
+# Subtest: layout2.js 沒有像投資建議的用語，並附上「僅供參考」
+ok 129 - layout2.js 沒有像投資建議的用語，並附上「僅供參考」
+  ---
+  duration_ms: 1.7833
+  ...
+# Subtest: layout2.js 不用 innerHTML，也不寫死顏色（顏色從 CSS 變數讀）
+ok 130 - layout2.js 不用 innerHTML，也不寫死顏色（顏色從 CSS 變數讀）
+  ---
+  duration_ms: 2.1249
+  ...
+# Subtest: 首頁：新版容器在、layout2.js 在 app.js 之前（才收得到 fx:data）
+ok 131 - 首頁：新版容器在、layout2.js 在 app.js 之前（才收得到 fx:data）
+  ---
+  duration_ms: 1.0374
+  ...
+# Subtest: monthDay、tripTitle：「1/17」、「釜山之旅・韓元」，沒取名只有幣別
+ok 132 - monthDay、tripTitle：「1/17」、「釜山之旅・韓元」，沒取名只有幣別
+  ---
+  duration_ms: 0.2189
+  ...
+# Subtest: tripCardModel：設計稿 8:105 的旅程卡（出發日、已換、比例、還剩約多少台幣、下一封提醒）
+ok 133 - tripCardModel：設計稿 8:105 的旅程卡（出發日、已換、比例、還剩約多少台幣、下一封提醒）
+  ---
+  duration_ms: 2.4039
+  ...
+# Subtest: tripCardModel：已過的提醒日不列、今天的標「（今天）」；換完或出發後沒有下一封提醒
+ok 134 - tripCardModel：已過的提醒日不列、今天的標「（今天）」；換完或出發後沒有下一封提醒
+  ---
+  duration_ms: 0.5163
+  ...
+# Subtest: tripCardModel：沒有現價時改說還剩多少外幣
+ok 135 - tripCardModel：沒有現價時改說還剩多少外幣
+  ---
+  duration_ms: 0.3408
+  ...
+# Subtest: targetOf：只算啟用中的提醒
+ok 136 - targetOf：只算啟用中的提醒
+  ---
+  duration_ms: 0.1706
+  ...
+# Subtest: targetLine：設計稿的數字；現價已在目標以下時只說事實；沒有目標或金額時不顯示
+ok 137 - targetLine：設計稿的數字；現價已在目標以下時只說事實；沒有目標或金額時不顯示
+  ---
+  duration_ms: 0.4557
+  ...
+# Subtest: 登入版的文字沒有不該用的字，旅程區塊附上「僅供參考，不保證未來匯率走勢」
+ok 138 - 登入版的文字沒有不該用的字，旅程區塊附上「僅供參考，不保證未來匯率走勢」
+  ---
+  duration_ms: 0.4364
+  ...
+# Subtest: 旅程的讀寫都經過 store.js，提醒日期和驗證用 trips.js 的同一份 lib；刪除不跳瀏覽器視窗
+ok 139 - 旅程的讀寫都經過 store.js，提醒日期和驗證用 trips.js 的同一份 lib；刪除不跳瀏覽器視窗
+  ---
+  duration_ms: 1.392
+  ...
+# Subtest: distanceText：決定 8「距離目標 1.9%」，現價已在目標以下時只說事實
+ok 140 - distanceText：決定 8「距離目標 1.9%」，現價已在目標以下時只說事實
+  ---
+  duration_ms: 0.1602
+  ...
+# Subtest: ruleStatus：Email 關閉 > 停用 > 已通知 > 已到價 > 等待中；只有已到價用橘色
+ok 141 - ruleStatus：Email 關閉 > 停用 > 已通知 > 已到價 > 等待中；只有已到價用橘色
+  ---
+  duration_ms: 0.1944
+  ...
+# Subtest: ruleRowModel：設計稿 8:145 的一列（名稱、現在、目標、距離、狀態）
+ok 142 - ruleRowModel：設計稿 8:145 的一列（名稱、現在、目標、距離、狀態）
+  ---
+  duration_ms: 0.437
+  ...
+# Subtest: sortRulesByPopularity：和常用幣別同樣的順序
+ok 143 - sortRulesByPopularity：和常用幣別同樣的順序
+  ---
+  duration_ms: 0.26
+  ...
+# Subtest: 到價提醒的讀寫經過 store.js、驗證用 account.js 的 lib；差太多和刪除都在原地確認；A10 和舊版一樣
+ok 144 - 到價提醒的讀寫經過 store.js、驗證用 account.js 的 lib；差太多和刪除都在原地確認；A10 和舊版一樣
+  ---
+  duration_ms: 2.8098
+  ...
+# Subtest: noticeTime：台灣時間「12/02 10:05」
+ok 145 - noticeTime：台灣時間「12/02 10:05」
+  ---
+  duration_ms: 0.322
+  ...
+# Subtest: noticeItems：到價和換匯計畫合在一起、新的在前、最多 20 筆（設計稿 8:240 的文字）
+ok 146 - noticeItems：到價和換匯計畫合在一起、新的在前、最多 20 筆（設計稿 8:240 的文字）
+  ---
+  duration_ms: 1.4387
+  ...
+# Subtest: noticeItems：旅程已刪除時寫「換匯計畫・旅程」；沒有 sent_at 時只顯示日期
+ok 147 - noticeItems：旅程已刪除時寫「換匯計畫・旅程」；沒有 sent_at 時只顯示日期
+  ---
+  duration_ms: 0.2407
+  ...
+# Subtest: settingsSummary：設計稿 8:246 的三列；web_push 沒開時不列推播
+ok 148 - settingsSummary：設計稿 8:246 的三列；web_push 沒開時不列推播
+  ---
+  duration_ms: 0.5986
+  ...
+# Subtest: 通知設定和刪除帳號：寫入經過 store.js、推播沿用 FxPush.section、刪除用 account.js 的同一個流程
+ok 149 - 通知設定和刪除帳號：寫入經過 store.js、推播沿用 FxPush.section、刪除用 account.js 的同一個流程
+  ---
+  duration_ms: 4.3492
+  ...
+# Subtest: 試算的說明用 PM 指定的文字，不寫手續費（兆豐台幣買現鈔免手續費）
+ok 150 - 試算的說明用 PM 指定的文字，不寫手續費（兆豐台幣買現鈔免手續費）
+  ---
+  duration_ms: 0.2323
+  ...
+# Subtest: 換匯計畫附規定的那句；「以兆豐公告為準」移到頁尾
+ok 151 - 換匯計畫附規定的那句；「以兆豐公告為準」移到頁尾
+  ---
+  duration_ms: 1.7843
+  ...
+# Subtest: 通知時段的說明：「時段外不寄，時段開始時再判斷一次」，新版不寫「補寄」
+ok 152 - 通知時段的說明：「時段外不寄，時段開始時再判斷一次」，新版不寫「補寄」
+  ---
+  duration_ms: 1.8851
+  ...
+# Subtest: 不支援的幣別只在展開全部幣別後顯示
+ok 153 - 不支援的幣別只在展開全部幣別後顯示
+  ---
+  duration_ms: 1.644
+  ...
+# Subtest: 推播的對照表只在新版收起來；push.js（舊版也用）維持原樣
+ok 154 - 推播的對照表只在新版收起來；push.js（舊版也用）維持原樣
+  ---
+  duration_ms: 2.8671
+  ...
+# Subtest: 白名單：允許的推播服務都通過
+ok 155 - 白名單：允許的推播服務都通過
+  ---
+  duration_ms: 2.538
+  ...
+# Subtest: 白名單：拒絕的網址全部擋下（和資料庫的 is_allowed_push_endpoint 相同）
+ok 156 - 白名單：拒絕的網址全部擋下（和資料庫的 is_allowed_push_endpoint 相同）
+  ---
+  duration_ms: 0.706
+  ...
+# Subtest: pushStatus：iPhone 沒從主畫面打開 → 先教加入主畫面（即使瀏覽器缺 PushManager）
+ok 157 - pushStatus：iPhone 沒從主畫面打開 → 先教加入主畫面（即使瀏覽器缺 PushManager）
+  ---
+  duration_ms: 0.2239
+  ...
+# Subtest: pushStatus：不支援、拒絕過、可以開
+ok 158 - pushStatus：不支援、拒絕過、可以開
+  ---
+  duration_ms: 0.1963
+  ...
+# Subtest: base64UrlToBytes：VAPID 公鑰轉成 65 bytes
+ok 159 - base64UrlToBytes：VAPID 公鑰轉成 65 bytes
+  ---
+  duration_ms: 2.66
+  ...
+# Subtest: subscriptionKeys：取出網址和兩個金鑰；格式不對或網址不在白名單就是 null
+ok 160 - subscriptionKeys：取出網址和兩個金鑰；格式不對或網址不在白名單就是 null
+  ---
+  duration_ms: 0.6
+  ...
+# Subtest: deviceLabel：裝置列表上看得懂的名稱（最長 30 字，資料庫的限制）
+ok 161 - deviceLabel：裝置列表上看得懂的名稱（最長 30 字，資料庫的限制）
+  ---
+  duration_ms: 0.666
+  ...
+# Subtest: 開啟前的說明：通知種類、通知時段、鎖定畫面不顯示目標價、只問一次
+ok 162 - 開啟前的說明：通知種類、通知時段、鎖定畫面不顯示目標價、只問一次
+  ---
+  duration_ms: 0.7277
+  ...
+# Subtest: 開啟前的說明：Email 關閉時講清楚只會推播
+ok 163 - 開啟前的說明：Email 關閉時講清楚只會推播
+  ---
+  duration_ms: 0.7569
+  ...
+# Subtest: 設定頁的 Email／推播關係：各管各的、互不影響、共用時段和規則
+ok 164 - 設定頁的 Email／推播關係：各管各的、互不影響、共用時段和規則
+  ---
+  duration_ms: 0.6408
+  ...
+# Subtest: 拒絕過權限：iPhone 教到「設定 → 通知」，其他裝置教網站設定
+ok 165 - 拒絕過權限：iPhone 教到「設定 → 通知」，其他裝置教網站設定
+  ---
+  duration_ms: 0.2697
+  ...
+# Subtest: 資料庫錯誤 → 使用者看得懂的訊息
+ok 166 - 資料庫錯誤 → 使用者看得懂的訊息
+  ---
+  duration_ms: 0.2045
+  ...
+# Subtest: readDevice／writeDevice：只認同一個帳號；讀寫失敗不出錯
+ok 167 - readDevice／writeDevice：只認同一個帳號；讀寫失敗不出錯
+  ---
+  duration_ms: 0.5477
+  ...
+# Subtest: resyncAction：每次打開網站的同步方式
+ok 168 - resyncAction：每次打開網站的同步方式
+  ---
+  duration_ms: 0.3551
+  ...
+# Subtest: keyMatches：比對訂閱用的公鑰；瀏覽器沒提供時當作相同
+ok 169 - keyMatches：比對訂閱用的公鑰；瀏覽器沒提供時當作相同
+  ---
+  duration_ms: 0.3175
+  ...
+# Subtest: 權限只在按「好，開啟」時詢問，而且在任何 await 之前（iPhone 要求直接由使用者操作觸發）
+ok 170 - 權限只在按「好，開啟」時詢問，而且在任何 await 之前（iPhone 要求直接由使用者操作觸發）
+  ---
+  duration_ms: 1.0797
+  ...
+# Subtest: 新增訂閱只透過 save_push_subscription（資料庫檢查 flag），不直接 insert
+ok 171 - 新增訂閱只透過 save_push_subscription（資料庫檢查 flag），不直接 insert
+  ---
+  duration_ms: 0.181
+  ...
+# Subtest: 沒有讀取加密金鑰或 user_id（使用者沒有這些欄位的權限）
+ok 172 - 沒有讀取加密金鑰或 user_id（使用者沒有這些欄位的權限）
+  ---
+  duration_ms: 0.2693
+  ...
+# Subtest: 瀏覽器裡只往全域放 FxPush；web_push 沒開時不顯示區塊
+ok 173 - 瀏覽器裡只往全域放 FxPush；web_push 沒開時不顯示區塊
+  ---
+  duration_ms: 1.9973
+  ...
+# Subtest: index.html：push.js 在 account.js 之前載入
+ok 174 - index.html：push.js 在 account.js 之前載入
+  ---
+  duration_ms: 1.4392
+  ...
+# Subtest: 推播區塊：沒有裝置時（deviceList 是 null）不會把 null 印成文字
+ok 175 - 推播區塊：沒有裝置時（deviceList 是 null）不會把 null 印成文字
+  ---
+  duration_ms: 0.2606
+  ...
+# Subtest: manifest：從網站根目錄開啟、全螢幕、相對路徑（GitHub Pages 在子路徑底下）
+ok 176 - manifest：從網站根目錄開啟、全螢幕、相對路徑（GitHub Pages 在子路徑底下）
+  ---
+  duration_ms: 3.6778
+  ...
+# Subtest: manifest：圖示檔案存在、尺寸和宣告的一樣，而且有 maskable 版本
+ok 177 - manifest：圖示檔案存在、尺寸和宣告的一樣，而且有 maskable 版本
+  ---
+  duration_ms: 7.4528
+  ...
+# Subtest: sw.js：不攔截網路請求、不做離線快取（匯率必須是最新的）
+ok 178 - sw.js：不攔截網路請求、不做離線快取（匯率必須是最新的）
+  ---
+  duration_ms: 3.9574
+  ...
+# Subtest: sw.js：新版安裝後立刻生效（skipWaiting＋clients.claim）
+ok 179 - sw.js：新版安裝後立刻生效（skipWaiting＋clients.claim）
+  ---
+  duration_ms: 2.3951
+  ...
+# Subtest: sw.js：有版本號，網頁可以問目前是哪一版
+ok 180 - sw.js：有版本號，網頁可以問目前是哪一版
+  ---
+  duration_ms: 3.4516
+  ...
+# Subtest: isIos：iPhone、iPadOS（假裝成 Mac 但有觸控）算 iOS；Mac 和 Android 不算
+ok 181 - isIos：iPhone、iPadOS（假裝成 Mac 但有觸控）算 iOS；Mac 和 Android 不算
+  ---
+  duration_ms: 0.3258
+  ...
+# Subtest: installHint：已從主畫面打開就不顯示；iPhone 和其他裝置顯示不同說明
+ok 182 - installHint：已從主畫面打開就不顯示；iPhone 和其他裝置顯示不同說明
+  ---
+  duration_ms: 0.437
+  ...
+# Subtest: register：用 sw.js、scope ./，檢查更新時跳過 HTTP 快取
+ok 183 - register：用 sw.js、scope ./，檢查更新時跳過 HTTP 快取
+  ---
+  duration_ms: 0.4724
+  ...
+# Subtest: register：瀏覽器不支援或註冊失敗時回傳 null，不影響網站其他功能
+ok 184 - register：瀏覽器不支援或註冊失敗時回傳 null，不影響網站其他功能
+  ---
+  duration_ms: 0.4483
+  ...
+# Subtest: register：從背景切回來時檢查 sw.js，但最多每 10 分鐘一次
+ok 185 - register：從背景切回來時檢查 sw.js，但最多每 10 分鐘一次
+  ---
+  duration_ms: 0.5636
+  ...
+# Subtest: shouldCheckUpdate：從沒檢查過，或距離上次滿 10 分鐘
+ok 186 - shouldCheckUpdate：從沒檢查過，或距離上次滿 10 分鐘
+  ---
+  duration_ms: 0.1762
+  ...
+# Subtest: index.html：有 manifest、iOS 圖示，pwa.js 最後載入，CSP 沒有放寬
+ok 187 - index.html：有 manifest、iOS 圖示，pwa.js 最後載入，CSP 沒有放寬
+  ---
+  duration_ms: 1.3783
+  ...
+# Subtest: index.html：加入主畫面的說明預設隱藏，兩種裝置各一段
+ok 188 - index.html：加入主畫面的說明預設隱藏，兩種裝置各一段
+  ---
+  duration_ms: 1.6255
+  ...
+# Subtest: showInstallHelp：只顯示符合裝置的那一段；從主畫面打開時整段保持隱藏
+ok 189 - showInstallHelp：只顯示符合裝置的那一段；從主畫面打開時整段保持隱藏
+  ---
+  duration_ms: 0.7685
+  ...
+# Subtest: push：顯示 payload 的標題和內容，點開的網址只能是本站
+ok 190 - push：顯示 payload 的標題和內容，點開的網址只能是本站
+  ---
+  duration_ms: 3.1022
+  ...
+# Subtest: push：壞掉或空的 payload 也一定顯示一則通知（iPhone 的規定）
+ok 191 - push：壞掉或空的 payload 也一定顯示一則通知（iPhone 的規定）
+  ---
+  duration_ms: 8.2994
+  ...
+# Subtest: push：外部網址、javascript:、同網域但不在網站底下的網址一律改成首頁
+ok 192 - push：外部網址、javascript:、同網域但不在網站底下的網址一律改成首頁
+  ---
+  duration_ms: 10.9871
+  ...
+# Subtest: push：標題和內容有長度上限
+ok 193 - push：標題和內容有長度上限
+  ---
+  duration_ms: 2.8983
+  ...
+# Subtest: notificationclick：已經開著網站就切過去並跳到那個幣別；沒有就開新視窗
+ok 194 - notificationclick：已經開著網站就切過去並跳到那個幣別；沒有就開新視窗
+  ---
+  duration_ms: 4.5102
+  ...
+# Subtest: 寫入 1 Email 開關：查詢和以前一樣
+ok 195 - 寫入 1 Email 開關：查詢和以前一樣
+  ---
+  duration_ms: 4.0091
+  ...
+# Subtest: 寫入 2 通知時段：查詢和以前一樣
+ok 196 - 寫入 2 通知時段：查詢和以前一樣
+  ---
+  duration_ms: 0.34
+  ...
+# Subtest: 寫入 3 新增提醒：查詢和以前一樣
+ok 197 - 寫入 3 新增提醒：查詢和以前一樣
+  ---
+  duration_ms: 0.272
+  ...
+# Subtest: 寫入 4 修改提醒：查詢和以前一樣
+ok 198 - 寫入 4 修改提醒：查詢和以前一樣
+  ---
+  duration_ms: 0.3979
+  ...
+# Subtest: 寫入 5 刪除提醒：查詢和以前一樣
+ok 199 - 寫入 5 刪除提醒：查詢和以前一樣
+  ---
+  duration_ms: 0.1955
+  ...
+# Subtest: 寫入 6 A10 事件：查詢和以前一樣
+ok 200 - 寫入 6 A10 事件：查詢和以前一樣
+  ---
+  duration_ms: 0.2146
+  ...
+# Subtest: 寫入 8 建立旅程：查詢和以前一樣
+ok 201 - 寫入 8 建立旅程：查詢和以前一樣
+  ---
+  duration_ms: 0.3882
+  ...
+# Subtest: 寫入 9 記錄換匯：查詢和以前一樣
+ok 202 - 寫入 9 記錄換匯：查詢和以前一樣
+  ---
+  duration_ms: 0.2149
+  ...
+# Subtest: 寫入 10 刪除換匯：查詢和以前一樣
+ok 203 - 寫入 10 刪除換匯：查詢和以前一樣
+  ---
+  duration_ms: 0.4536
+  ...
+# Subtest: 寫入 11 修改旅程：查詢和以前一樣
+ok 204 - 寫入 11 修改旅程：查詢和以前一樣
+  ---
+  duration_ms: 0.4942
+  ...
+# Subtest: 寫入 12 刪除旅程：查詢和以前一樣
+ok 205 - 寫入 12 刪除旅程：查詢和以前一樣
+  ---
+  duration_ms: 0.2487
+  ...
+# Subtest: 寫入：把 Supabase 的 { error } 原樣傳回，畫面自己決定怎麼顯示
+ok 206 - 寫入：把 Supabase 的 { error } 原樣傳回，畫面自己決定怎麼顯示
+  ---
+  duration_ms: 0.1748
+  ...
+# Subtest: 6 A10 事件：盡力而為——失敗、丟錯、沒有 client 都回 false，不重試
+ok 207 - 6 A10 事件：盡力而為——失敗、丟錯、沒有 client 都回 false，不重試
+  ---
+  duration_ms: 0.1871
+  ...
+# Subtest: 7 刪除帳號：POST delete-account，帶 apikey、登入 token、確認文字
+ok 208 - 7 刪除帳號：POST delete-account，帶 apikey、登入 token、確認文字
+  ---
+  duration_ms: 0.2187
+  ...
+# Subtest: 7 刪除帳號：回傳錯誤代碼；連不上時 status 0；回應不是 JSON 時 error 為 null
+ok 209 - 7 刪除帳號：回傳錯誤代碼；連不上時 status 0；回應不是 JSON 時 error 為 null
+  ---
+  duration_ms: 0.2203
+  ...
+# Subtest: loadMine：三個查詢和以前一樣
+ok 210 - loadMine：三個查詢和以前一樣
+  ---
+  duration_ms: 1.1987
+  ...
+# Subtest: loadMine：通知時段欄位不存在（42703）時只讀 email_enabled、windowSupported = false
+ok 211 - loadMine：通知時段欄位不存在（42703）時只讀 email_enabled、windowSupported = false
+  ---
+  duration_ms: 0.3465
+  ...
+# Subtest: loadMine：任何一個查詢失敗就丟出那個錯誤
+ok 212 - loadMine：任何一個查詢失敗就丟出那個錯誤
+  ---
+  duration_ms: 0.6305
+  ...
+# Subtest: loadTrips：三個查詢和以前一樣，失敗時丟出錯誤
+ok 213 - loadTrips：三個查詢和以前一樣，失敗時丟出錯誤
+  ---
+  duration_ms: 0.5855
+  ...
+# Subtest: account.js、trips.js 不再自己送查詢（全部經過 store.js）
+ok 214 - account.js、trips.js 不再自己送查詢（全部經過 store.js）
+  ---
+  duration_ms: 5.902
+  ...
+# Subtest: 瀏覽器裡只往全域放 FxStore，而且不能被改掉
+ok 215 - 瀏覽器裡只往全域放 FxStore，而且不能被改掉
+  ---
+  duration_ms: 3.4991
+  ...
+# Subtest: 首頁：store.js 在 trips.js、account.js、layout2.js 之前載入
+ok 216 - 首頁：store.js 在 trips.js、account.js、layout2.js 之前載入
+  ---
+  duration_ms: 2.226
+  ...
+# Subtest: store.js 不碰畫面、不跳確認視窗、不寫提示文字
+ok 217 - store.js 不碰畫面、不跳確認視窗、不寫提示文字
+  ---
+  duration_ms: 1.3213
+  ...
+# Subtest: schedule 和 Python 算的完全一樣（2026-11-17～2027-12-31 每天出發）
+ok 218 - schedule 和 Python 算的完全一樣（2026-11-17～2027-12-31 每天出發）
+  ---
+  duration_ms: 29.1655
+  ...
+# Subtest: 週末、假日往前移；春節長假時最後提醒提早
+ok 219 - 週末、假日往前移；春節長假時最後提醒提早
+  ---
+  duration_ms: 0.5256
+  ...
+# Subtest: 營業日：颱風停班、補假不算
+ok 220 - 營業日：颱風停班、補假不算
+  ---
+  duration_ms: 0.2855
+  ...
+# Subtest: phase 和 phaseText
+ok 221 - phase 和 phaseText
+  ---
+  duration_ms: 0.6548
+  ...
+# Subtest: milestones：已過、今天、建立時已過的不寄
+ok 222 - milestones：已過、今天、建立時已過的不寄
+  ---
+  duration_ms: 0.9119
+  ...
+# Subtest: 日期工具
+ok 223 - 日期工具
+  ---
+  duration_ms: 0.2825
+  ...
+# Subtest: parseAmount / formatAmount
+ok 224 - parseAmount / formatAmount
+  ---
+  duration_ms: 0.6293
+  ...
+# Subtest: validateAmount / validateRate / validateName
+ok 225 - validateAmount / validateRate / validateName
+  ---
+  duration_ms: 1.5759
+  ...
+# Subtest: validateDeparture：明天到一年內
+ok 226 - validateDeparture：明天到一年內
+  ---
+  duration_ms: 0.9304
+  ...
+# Subtest: progress：已換、剩餘、超過也是 0
+ok 227 - progress：已換、剩餘、超過也是 0
+  ---
+  duration_ms: 0.9254
+  ...
+# Subtest: estimateTwd：剩下的外幣 × 現價，四捨五入到元
+ok 228 - estimateTwd：剩下的外幣 × 現價，四捨五入到元
+  ---
+  duration_ms: 0.5473
+  ...
+# Subtest: rankText 只描述事實；資料不足時不比較
+ok 229 - rankText 只描述事實；資料不足時不比較
+  ---
+  duration_ms: 0.3089
+  ...
+# Subtest: 錯誤訊息
+ok 230 - 錯誤訊息
+  ---
+  duration_ms: 0.307
+  ...
+# Subtest: 旅程數和排序：已出發的不算上限、放在後面
+ok 231 - 旅程數和排序：已出發的不算上限、放在後面
+  ---
+  duration_ms: 0.2284
+  ...
+# Subtest: tripMode：開啟 = full；關閉但有旅程 = readonly（只能看）；關閉又沒有旅程 = hidden
+ok 232 - tripMode：開啟 = full；關閉但有旅程 = readonly（只能看）；關閉又沒有旅程 = hidden
+  ---
+  duration_ms: 0.1211
+  ...
+# Subtest: PAUSED_TEXT 只描述狀態
+ok 233 - PAUSED_TEXT 只描述狀態
+  ---
+  duration_ms: 0.0983
+  ...
+# Subtest: trips.js 沒有投資建議的用語，並附上免責說明
+ok 234 - trips.js 沒有投資建議的用語，並附上免責說明
+  ---
+  duration_ms: 3.7365
+  ...
+# Subtest: 瀏覽器裡只往全域放 FxTrips（不會和 app.js 的 parseAmount 等互相覆蓋）
+ok 235 - 瀏覽器裡只往全域放 FxTrips（不會和 app.js 的 parseAmount 等互相覆蓋）
+  ---
+  duration_ms: 3.4005
+  ...
+# Subtest: previewSteps：提醒日當天建立 = 今天會寄；早於今天 = 已過，不會寄
+ok 236 - previewSteps：提醒日當天建立 = 今天會寄；早於今天 = 已過，不會寄
+  ---
+  duration_ms: 0.3845
+  ...
+# Subtest: previewLines：畫面上的文字
+ok 237 - previewLines：畫面上的文字
+  ---
+  duration_ms: 0.4109
+  ...
+# Subtest: 預覽和 Python 的規則一致：fixture 裡每個出發日，今天建立時「今天」的那一封就是 decide 會寄的
+ok 238 - 預覽和 Python 的規則一致：fixture 裡每個出發日，今天建立時「今天」的那一封就是 decide 會寄的
+  ---
+  duration_ms: 2.9715
+  ...
+# Subtest: parseLink reads a valid link from the email
+ok 239 - parseLink reads a valid link from the email
+  ---
+  duration_ms: 2.1817
+  ...
+# Subtest: parseLink lower-cases the user id
+ok 240 - parseLink lower-cases the user id
+  ---
+  duration_ms: 0.4458
+  ...
+# Subtest: parseLink rejects incomplete or tampered links
+ok 241 - parseLink rejects incomplete or tampered links
+  ---
+  duration_ms: 0.4521
+  ...
+# Subtest: 帳號已刪除的人點舊信的連結：顯示「你已經不會再收到通知」
+ok 242 - 帳號已刪除的人點舊信的連結：顯示「你已經不會再收到通知」
+  ---
+  duration_ms: 0.2248
+  ...
+# Subtest: resultView
+ok 243 - resultView
+  ---
+  duration_ms: 0.2765
+  ...
+# Subtest: 設計稿的顏色變數：名稱和數值都和 style.css 一致（含新加的 --chip）
+ok 244 - 設計稿的顏色變數：名稱和數值都和 style.css 一致（含新加的 --chip）
+  ---
+  duration_ms: 0.6993
+  ...
+# Subtest: v2.css 不寫死顏色，只用 style.css 有定義的變數
+ok 245 - v2.css 不寫死顏色，只用 style.css 有定義的變數
+  ---
+  duration_ms: 1.0966
+  ...
+# Subtest: 漲跌一律灰色：漲跌相關的規則只能用 --muted，不能出現紅、綠、橘
+ok 246 - 漲跌一律灰色：漲跌相關的規則只能用 --muted，不能出現紅、綠、橘
+  ---
+  duration_ms: 0.51
+  ...
+# Subtest: 新版的規則都在 .v2 底下（舊版不受影響），版面切換只靠 html[data-layout]
+ok 247 - 新版的規則都在 .v2 底下（舊版不受影響），版面切換只靠 html[data-layout]
+  ---
+  duration_ms: 0.9358
+  ...
+# Subtest: 不載入外部字型、不放寬 CSP
+ok 248 - 不載入外部字型、不放寬 CSP
+  ---
+  duration_ms: 1.5106
+  ...
+# Subtest: 斷點只用 max-width（桌機為主，手機版往下覆蓋），而且只有兩個：900px、640px
+ok 249 - 斷點只用 max-width（桌機為主，手機版往下覆蓋），而且只有兩個：900px、640px
+  ---
+  duration_ms: 0.3312
+  ...
+# Subtest: 產生的金鑰是一對：私鑰 43 字、公鑰 87 字且 B 開頭（site-config 的檢查）
+ok 250 - 產生的金鑰是一對：私鑰 43 字、公鑰 87 字且 B 開頭（site-config 的檢查）
+  ---
+  duration_ms: 6.9785
+  ...
+# Subtest: 私鑰只寫進檔案（權限 600、不覆蓋），畫面上只印公鑰
+ok 251 - 私鑰只寫進檔案（權限 600、不覆蓋），畫面上只印公鑰
+  ---
+  duration_ms: 7.4662
+  ...
+1..251
+# tests 251
+# suites 0
+# pass 251
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 379.9205

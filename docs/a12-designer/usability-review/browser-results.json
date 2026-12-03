@@ -1,0 +1,359 @@
+{
+  "revision": "b4614eec5e748f681d2d1a02b131ff426bff8f9c",
+  "time": "2026-12-03T22:38:55.823411+08:00",
+  "url": "http://127.0.0.1:8120/?data=samples/waiting.json&now=2026-12-03T14%3A30%3A00%2B08%3A00",
+  "sizes": {
+    "desktop": [
+      1440,
+      900
+    ],
+    "tablet": [
+      768,
+      1024
+    ],
+    "mobile": [
+      390,
+      844
+    ]
+  },
+  "guest": {
+    "v1-desktop": {
+      "viewport": 1440,
+      "document": 1440,
+      "layout": "v1",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "errors": []
+    },
+    "v2-desktop": {
+      "viewport": 1440,
+      "document": 1440,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "JPY_selected": true,
+      "period_selected": [
+        "30 天"
+      ],
+      "arrow_right_active": "30 天",
+      "arrow_right_selected": [
+        "30 天"
+      ],
+      "tab_height": 24,
+      "login_entry_calls": 1,
+      "fallback": "v1",
+      "fallback_clears_memory": true,
+      "v2_query_without_memory": "v1",
+      "errors": []
+    },
+    "v1-tablet": {
+      "viewport": 768,
+      "document": 768,
+      "layout": "v1",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "errors": []
+    },
+    "v2-tablet": {
+      "viewport": 768,
+      "document": 768,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "JPY_selected": true,
+      "period_selected": [
+        "30 天"
+      ],
+      "arrow_right_active": "30 天",
+      "arrow_right_selected": [
+        "30 天"
+      ],
+      "tab_height": 24,
+      "errors": []
+    },
+    "v1-mobile": {
+      "viewport": 390,
+      "document": 390,
+      "layout": "v1",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "errors": []
+    },
+    "v2-mobile": {
+      "viewport": 390,
+      "document": 390,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "off"
+      },
+      "JPY_selected": true,
+      "period_selected": [
+        "30 天"
+      ],
+      "arrow_right_active": "30 天",
+      "arrow_right_selected": [
+        "30 天"
+      ],
+      "tab_height": 24,
+      "errors": []
+    }
+  },
+  "flows": {
+    "desktop-on": {
+      "viewport": 1440,
+      "document": 1440,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "on",
+        "quick_target": "on",
+        "new_layout": "on"
+      },
+      "trip_progress": "33.3",
+      "trip_has_add": true,
+      "trip_has_record": true,
+      "notification_empty": "最近的通知\n\n還沒有通知。",
+      "prefill": "0.2108",
+      "quick_height": 22,
+      "writes_before_save": 0,
+      "invalid_feedback": "請輸入數字，例如 0.205（最多 4 位小數）",
+      "writes_after_invalid": 0,
+      "calls": {
+        "writes": [
+          {
+            "table": "alert_rules",
+            "value": {
+              "currency": "JPY",
+              "target": "0.2108"
+            }
+          }
+        ],
+        "events": [
+          {
+            "event": "exposed",
+            "flag": "trip_plan"
+          },
+          {
+            "event": "exposed",
+            "flag": "quick_target"
+          },
+          {
+            "event": "quick_target_clicked",
+            "flag": "quick_target"
+          },
+          {
+            "event": "alert_saved",
+            "flag": "quick_target"
+          }
+        ],
+        "oauth": 0
+      },
+      "feedback": "已新增日圓的提醒",
+      "trip_create_calls": {
+        "writes": [
+          {
+            "table": "alert_rules",
+            "value": {
+              "currency": "JPY",
+              "target": "0.2108"
+            }
+          },
+          {
+            "table": "trips",
+            "value": {
+              "currency": "JPY",
+              "departure": "2026-12-04",
+              "amount": "25000.00",
+              "name": "A12 local fixture"
+            }
+          }
+        ],
+        "events": [
+          {
+            "event": "exposed",
+            "flag": "trip_plan"
+          },
+          {
+            "event": "exposed",
+            "flag": "quick_target"
+          },
+          {
+            "event": "quick_target_clicked",
+            "flag": "quick_target"
+          },
+          {
+            "event": "alert_saved",
+            "flag": "quick_target"
+          },
+          {
+            "event": "trip_created",
+            "flag": "trip_plan"
+          }
+        ],
+        "oauth": 0
+      },
+      "trip_feedback": "已建立A12 local fixture的旅程",
+      "errors": []
+    },
+    "mobile-on": {
+      "viewport": 390,
+      "document": 390,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "on",
+        "quick_target": "on",
+        "new_layout": "on"
+      },
+      "trip_progress": "33.3",
+      "trip_has_add": true,
+      "trip_has_record": true,
+      "notification_empty": "最近的通知\n\n還沒有通知。",
+      "prefill": "0.2108",
+      "quick_height": 22,
+      "writes_before_save": 0,
+      "invalid_feedback": "請輸入數字，例如 0.205（最多 4 位小數）",
+      "writes_after_invalid": 0,
+      "calls": {
+        "writes": [
+          {
+            "table": "alert_rules",
+            "value": {
+              "currency": "JPY",
+              "target": "0.2108"
+            }
+          }
+        ],
+        "events": [
+          {
+            "event": "exposed",
+            "flag": "trip_plan"
+          },
+          {
+            "event": "exposed",
+            "flag": "quick_target"
+          },
+          {
+            "event": "quick_target_clicked",
+            "flag": "quick_target"
+          },
+          {
+            "event": "alert_saved",
+            "flag": "quick_target"
+          }
+        ],
+        "oauth": 0
+      },
+      "feedback": "已新增日圓的提醒",
+      "errors": []
+    },
+    "mobile-off": {
+      "viewport": 390,
+      "document": 390,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "off",
+        "quick_target": "off",
+        "new_layout": "on"
+      },
+      "trip_progress": "33.3",
+      "trip_has_add": false,
+      "trip_has_record": false,
+      "notification_empty": "最近的通知\n\n還沒有通知。",
+      "quick_count": 0,
+      "invalid_feedback": "請輸入數字，例如 0.205（最多 4 位小數）",
+      "writes_after_invalid": 0,
+      "calls": {
+        "writes": [
+          {
+            "table": "alert_rules",
+            "value": {
+              "currency": "JPY",
+              "target": "0.2098"
+            }
+          }
+        ],
+        "events": [
+          {
+            "event": "exposed",
+            "flag": "trip_plan"
+          },
+          {
+            "event": "exposed",
+            "flag": "quick_target"
+          },
+          {
+            "event": "alert_saved",
+            "flag": "quick_target"
+          }
+        ],
+        "oauth": 0
+      },
+      "feedback": "已新增日圓的提醒",
+      "errors": []
+    },
+    "tablet-error": {
+      "viewport": 768,
+      "document": 768,
+      "layout": "v2",
+      "flags": {
+        "trip_plan": "on",
+        "quick_target": "on",
+        "new_layout": "on"
+      },
+      "trip_progress": "33.3",
+      "trip_has_add": true,
+      "trip_has_record": true,
+      "notification_empty": "最近的通知\n\n還沒有通知。",
+      "prefill": "0.2108",
+      "quick_height": 22,
+      "writes_before_save": 0,
+      "invalid_feedback": "請輸入數字，例如 0.205（最多 4 位小數）",
+      "writes_after_invalid": 0,
+      "calls": {
+        "writes": [
+          {
+            "table": "alert_rules",
+            "value": {
+              "currency": "JPY",
+              "target": "0.2108"
+            }
+          }
+        ],
+        "events": [
+          {
+            "event": "exposed",
+            "flag": "trip_plan"
+          },
+          {
+            "event": "exposed",
+            "flag": "quick_target"
+          },
+          {
+            "event": "quick_target_clicked",
+            "flag": "quick_target"
+          }
+        ],
+        "oauth": 0
+      },
+      "feedback": "儲存失敗，請稍後再試",
+      "errors": []
+    }
+  },
+  "browser": "157.0.8103.40"
+}

@@ -526,3 +526,12 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   .v2-rule-main > .v2-link { grid-area: edit; justify-self: end; }
   .v2-check { align-self: flex-start; padding-bottom: 0; }
 }
+
+/* =====================================================================
+ * 小字精簡（2026-12-03 PM 回饋）：不常用的說明收成一行，點開才看
+ * ===================================================================== */
+.v2-more summary { cursor: pointer; font-size: 13px; list-style: none; }
+.v2-more summary::-webkit-details-marker { display: none; }
+.v2-more[open] { display: flex; flex-direction: column; gap: 6px; }
+.v2-more .v2-note { margin: 0; }
+.v2-more .push-relation { margin: 0; }

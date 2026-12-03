@@ -4,6 +4,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const app = require("../app.js");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const HOURS = { weekdays_only: true, start: "09:00", end: "16:30", first_check: "09:05" };
 const tw = (s) => new Date(`${s}+08:00`); // 台灣時間 → Date，跟電腦時區無關
@@ -595,4 +597,45 @@ test("24 小時檢查：狀態列不會出現「非檢查時段」，半夜也�
   // 23:50（最後一次 23:35 之後）：照樣算檢查時段內、資料正常
   assert.equal(app.statusLine({ last_check: lc("2026-11-21T23:35:20+08:00"), business_hours: h24 }, CS_AT("2026-11-21T23:50:00+08:00")).tone, "ok");
   assert.match(app.scheduleText(h24), /^每天 00:05–23:35 每 30 分鐘檢查一次牌告。/);
+});
+
+// ---------- PR B：新版面顯示時，舊版只讀資料不畫畫面（2026-12-04） ----------
+
+test("showingNewLayout：只有 <html data-layout=\"v2\"> 才算", () => {
+  const root = (v) => ({ getAttribute: (k) => (k === "data-layout" ? v : null) });
+  assert.equal(app.showingNewLayout(root("v2")), true);
+  assert.equal(app.showingNewLayout(root("v1")), false);
+  assert.equal(app.showingNewLayout(root(null)), false, "還沒決定（舊版預設）照常畫");
+});
+
+test("renderCurrencies／selectCurrency：新版顯示時先記住資料就返回，切回舊版（fx:layout v1）再補畫", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../app.js"), "utf8");
+  const render = src.slice(src.indexOf("function renderCurrencies"), src.indexOf("// 切回舊版：補畫"));
+  assert.ok(render.indexOf("currentList = currencies;") < render.indexOf("if (showingNewLayout())"), "資料一定先記住");
+  assert.ok(render.indexOf("if (showingNewLayout())") < render.indexOf("renderPicker();"));
+  const select = src.slice(src.indexOf("function selectCurrency"), src.indexOf("let loggedInNow"));
+  assert.ok(select.indexOf("if (showingNewLayout())") < select.indexOf("renderSelected();"));
+  assert.match(src, /e\.detail\.layout === "v1" && renderPending\) renderCurrencies\(currentList\)/);
+});
+
+test("A10 事件不經過 app.js：app.js 沒有任何事件記錄；登入流程（FxAccount.start）照常啟動", () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const appSrc = read("app.js");
+  for (const word of ["recordExperimentEvent", "recordEvent", "FxAccount.record", "\"exposed\"",
+    "quick_target_clicked", "alert_saved", "trip_created"]) {
+    assert.ok(!appSrc.includes(word), `app.js 不應該有 ${word}`);
+  }
+  // 登入流程不受「新版顯示」影響：start 的呼叫不在 showingNewLayout 的判斷裡
+  const boot = appSrc.slice(appSrc.indexOf("renderCurrencies(publicList);"));
+  assert.ok(boot.includes("window.FxAccount.start(plan.auth, publicList"));
+  assert.ok(!boot.slice(0, boot.indexOf("window.FxAccount.start")).includes("showingNewLayout"));
+  // 事件記錄的位置（2026-12-04 確認）：exposed 在 account.js 登入後；其他三個在操作成功時
+  const account = read("account.js");
+  assert.ok(account.includes('recordEvent("exposed", "trip_plan");') && account.includes('recordEvent("exposed", "quick_target");'));
+  assert.ok(account.includes('recordEvent("quick_target_clicked", "quick_target");'));
+  assert.ok(account.includes('recordEvent("alert_saved", "quick_target");'));
+  assert.ok(read("trips.js").includes('recordEvent?.("trip_created", "trip_plan");'));
+  const v2 = read("layout2.js");
+  for (const e of ['record("trip_created", "trip_plan")', 'record("quick_target_clicked", "quick_target")',
+    'record("alert_saved", "quick_target")']) assert.ok(v2.includes(e), e);
 });

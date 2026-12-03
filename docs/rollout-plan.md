@@ -25,6 +25,14 @@ flag 的設計見 `supabase/migrations/20261123000100_feature_flags.sql`；指�
 | 3 擴大 | 2026-12-10 | `true / 50` | 至少 2 天；guardrail 沒有 FAIL |
 | 4 Demo | 2026-12-15 | `true / 100` | 現場示範 ON / OFF 切換 |
 
+**實際執行**：階段 2 提前在 **2026-12-03 23:20:00（台灣）** 開到 `true / 20`（正式專案唯讀 SQL 確認 `updated_at`），
+`allowed_roles = {admin,beta}`；這個階段的報表 `hdd.since` 要設成 `2026-12-03 23:20+08`。
+
+**A10 實驗是在新版面（new_layout）上進行的**：`new_layout` 在 2026-12-03 23:05:15 已經對所有人開啟（含訪客），
+比 quick_target 開始早 15 分鐘，所以實驗期間所有人看到的都是新版。
+**12/15 Demo 前除非緊急（kill switch），不切換版面**，避免實驗中途換畫面；
+如果真的拉了 new_layout 的 kill switch，報表要從切換時間分成兩段看，並在這裡記錄時間。
+
 從 20% 調到 50%，原本在 ON 組的人不會被換掉（分桶固定，`tests/test_flags.py` 有測試）。
 
 ### 每個階段要做的事
@@ -197,6 +205,7 @@ Email 不受影響，已經訂閱的裝置保留（使用者的資料不刪）�
 |---|---|---|---|---|
 | 2026-12-03 10:26 | 新增 `new_layout`：`false / 0`，`{admin,beta}`（預設） | 林琦道（@XYSMR） | deploy-migrations workflow（`20261203024012_new_layout_flag.sql`） | #67 |
 | 2026-12-03 12:58 | 改成 `true / 0`，`allowed_roles = {admin}`（當時正式專案 admin 1、user 5、beta 0） | 林琦道（@XYSMR） | 正式專案 SQL Editor，SQL 先截圖給核准人確認才執行；`returning` 結果 `updated_at = 2026-12-03 04:58:09 UTC` | #68、#70 |
+| 2026-12-03 23:05 | 改成 `true / 100`（全部開放，含訪客）。原因：雲端運算課報告 12/10 要用新版，提前開放、跳過 12/12 檢查點和 beta 階段 | 林琦道（@XYSMR） | 正式專案 SQL Editor，SQL 先截圖確認後由核准人執行；`updated_at = 2026-12-03 15:05:15 UTC` | #92（V1） |
 
 資料庫只記得最後一次修改的時間（`feature_flags.updated_at`），不記得誰改、改之前是什麼，
 所以每次修改都要在這張表補一列（自動紀錄見下方待辦）。

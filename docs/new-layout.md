@@ -126,6 +126,12 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 順序：V1（本 PR）合併、部署 → 正式專案 `rollout = 100`（SQL 先截圖確認）→ 驗證訪客、登入都是新版。
 下面原本的階段表保留做紀錄；kill switch 和 `?layout=v1` 照常可用。
 
+**實際執行（正式專案，唯讀 SQL 確認）**：`new_layout` 在 **2026-12-03 23:05:15** 改成 `true / 100`（登入的人＋訪客，
+V1 #92 已部署）；`quick_target`（A10）在 **2026-12-03 23:20:00** 開到 `true / 20`。
+
+**A10 實驗是在新版面上進行的**：quick_target 開始 rollout 時，所有人（含訪客）已經是新版。
+**12/15 Demo 前除非緊急（kill switch 的情況），不切換版面**，避免實驗中途換畫面，數字前後不能比。
+
 ### PM 的決定（2026-12-03）
 
 | # | 問題 | 決定 |
@@ -222,7 +228,22 @@ returning flag, enabled, rollout, allowed_roles, updated_at;
 |---|---|
 | 登入中的人 | 重新整理頁面（flag 每次載入都重新讀） |
 | 用新版登入過、現在登出的裝置 | 下一次登入；**急的話給他 `https://xysmr.github.io/fx-alert/?layout=v1`**（V2） |
-| 訪客（V1 之後） | 下一次產生網站資料後（check-rates 每 30 分鐘呼叫 deploy-pages；急的話手動 Run deploy-pages；GitHub Pages 另有約 10 分鐘快取） |
+| 訪客（V1 之後） | **關掉 flag 後一定要手動觸發一次部署**（見下方），之後重新整理就是舊版 |
+
+**關掉 flag 後，手動觸發一次部署（訪客才會回到舊版）**：GitHub → Actions → **deploy-pages** → Run workflow（branch: main）。
+
+為什麼一定要手動：訪客看哪一版是部署時寫進 `data.json`（`public_flags`）和 `index.html`（`data-layout-public`）的。
+check-rates 只有**匯率有變動**時才會呼叫 deploy-pages（只有最後檢查時間改變不部署），
+晚上、週末、假日可能好幾個小時都不會部署，關掉 flag 之後訪客會一直是新版。
+
+**從關掉到使用者看到舊版，最慢多久（2026-12-04 依實際部署紀錄估算）：**
+
+| 誰 | 一般 | 最慢 | 說明 |
+|---|---|---|---|
+| 登入中的人 | 重新整理就生效 | 重新整理就生效 | flag 每次載入都重新讀 |
+| 訪客 | 按 Run workflow 後約 **2 分鐘**＋重新整理 | 約 **22 分鐘** | 部署實測 1～1.5 分鐘，失敗重試時最多 12 分鐘（`timeout-minutes: 12`）；瀏覽器可能還留著舊的 `index.html` 最多 10 分鐘（GitHub Pages `max-age=600`），這段時間會先顯示新版的「讀取中…」，讀到 `data.json`（每次都重新下載）後切回舊版 |
+| 用新版登入過、現在登出的裝置 | 下一次登入 | — | 急的話給他 `?layout=v1` |
+| 已經開著頁面、沒重新整理的人 | — | 重新整理前都不會變 | 群組通知請大家重新整理 |
 
 **如果是程式本身壞掉（關 flag 不夠，例如舊版也受影響）：**
 1. revert 出問題的 PR（GitHub 的 Revert 按鈕 → 新 PR → CI → 合併），deploy-pages 約 3～5 分鐘重新部署

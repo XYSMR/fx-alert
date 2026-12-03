@@ -252,3 +252,35 @@ test("V1：公開開關開、但登入的人 flag 關（kill switch）→ 舊版
   b.flags(true, false);
   assert.equal(b.attrs["data-layout"], "v1");
 });
+
+// ---------- V1：部署時標在 index.html 的公開開關（第一次造訪不閃舊版） ----------
+
+function browserMarked({ marked, search = "" }) {
+  const attrs = marked ? { "data-layout-public": "v2" } : {};
+  const storage = memoryStorage();
+  const listeners = {};
+  const document = {
+    documentElement: { getAttribute: (k) => attrs[k] ?? null, setAttribute: (k, v) => { attrs[k] = v; } },
+    addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); },
+    dispatchEvent: (e) => { (listeners[e.type] || []).forEach((fn) => fn(e)); },
+  };
+  class CustomEvent { constructor(type, init) { this.type = type; this.detail = init && init.detail; } }
+  const sandbox = { document, localStorage: storage, CustomEvent, URLSearchParams, location: { search } };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, "../layout.js"), "utf8"), sandbox);
+  return { attrs, sandbox, storage };
+}
+
+test("V1：index.html 標了 data-layout-public=\"v2\" → 第一次造訪（沒有任何紀錄）一開始就是新版", () => {
+  assert.equal(browserMarked({ marked: true }).attrs["data-layout"], "v2");
+  assert.equal(browserMarked({ marked: false }).attrs["data-layout"], "v1", "沒標記：照舊（等 data.json）");
+  assert.equal(browserMarked({ marked: true, search: "?layout=v1" }).attrs["data-layout"], "v1", "?layout=v1 優先");
+});
+
+test("V1：標記了但 data.json 說已經關掉（kill switch 後還在快取的 index.html）→ 讀到資料就回舊版", () => {
+  const b = browserMarked({ marked: true });
+  b.sandbox.FxLayout.register({});
+  b.sandbox.document.dispatchEvent(new b.sandbox.CustomEvent("fx:data", { detail: { data: { public_flags: { new_layout: false } } } }));
+  assert.equal(b.attrs["data-layout"], "v1");
+});

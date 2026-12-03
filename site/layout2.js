@@ -562,7 +562,6 @@
       class: "v2-card v2-kpi",
       "data-code": c.code,
       "aria-pressed": String(c.code === S.selected),
-      "aria-label": `${c.name} ${c.code}：1 ${c.code} = ${c.rate} 台幣，${dayChangeText(c.day_change_pct)}。顯示走勢和試算`,
       onclick: () => select(c.code),
     },
     h("span", { class: "v2-kpi-top" }, flag(c.code), h("span", { class: "v2-kpi-name" }, `${c.name} ${c.code}`)),
@@ -570,7 +569,9 @@
     h("span", { class: "v2-kpi-rate" },
       h("span", { class: "v2-kpi-unit" }, `1 ${c.code} =`), h("span", { class: "v2-kpi-num" }, c.rate),
       h("span", { class: "v2-kpi-unit" }, "TWD")),
-    h("span", { class: "v2-kpi-bottom" }, h("span", { class: "v2-change" }, dayChangeText(c.day_change_pct)), spark));
+    h("span", { class: "v2-kpi-bottom" }, h("span", { class: "v2-change" }, dayChangeText(c.day_change_pct)), spark),
+    // 按鈕的名稱直接用畫面上的字（念出來的和看到的一樣）；按了做什麼放在看不到的補充文字
+    h("span", { class: "visually-hidden" }, "。顯示走勢和試算"));
   }
 
   function renderKpis() {
@@ -794,13 +795,13 @@
     const rows = listRows(currencies(), S.expanded).map((c) =>
       h("li", { class: c.code === S.selected ? "v2-row is-current" : "v2-row", "data-code": c.code },
         h("button", { type: "button", class: "v2-row-main", onclick: () => selectFromList(c.code),
-          "aria-current": c.code === S.selected ? "true" : null,
-          "aria-label": `${c.name} ${c.code}：${c.rate}。顯示走勢和試算` },
+          "aria-current": c.code === S.selected ? "true" : null },
         flag(c.code),
         // 代碼另外一個 span：手機版名稱一行、代碼一行（設計稿 8:402「美元／USD」），不會從字中間斷開
         h("span", { class: "v2-row-name" }, `${c.name} `, h("span", { class: "v2-row-code" }, c.code)),
         h("span", { class: "v2-row-rate" }, c.rate),
-        listChange(c)),
+        listChange(c),
+        h("span", { class: "visually-hidden" }, "。顯示走勢和試算")),
         h("span", { class: "v2-row-action" },
           // 登入後：已經有提醒就打開那一列的編輯，沒有就在「我的到價提醒」原地新增（PR 3b）
           h("button", { type: "button", class: "v2-link", onclick: () => (S.me.loggedIn ? openRule(c.code) : login()) }, "設定提醒"))));
@@ -830,17 +831,17 @@
    * 讀到之前顯示「…」。
    */
   function listChange(c) {
-    const span = h("span", { class: "v2-row-change", "aria-label": "近 30 天變動讀取中" }, "…");
+    // 念出來：「近 30 天 +0.6%」（「近 30 天」是看不到的前綴，數字和畫面上一樣）
+    const value = h("span", {}, "…");
     dailyOf(c).then((daily) => {
       const pct = rangeChangePct(seriesForRange("30d", { daily, rate: c.rate, rateAt: c.rate_at }, S.nowMs));
-      span.textContent = app.formatChange(pct);
-      span.setAttribute("aria-label", `近 30 天 ${app.formatChange(pct)}`);
+      value.textContent = app.formatChange(pct);
     }).catch(() => {
-      span.textContent = "—";
-      span.setAttribute("aria-label", "近 30 天變動讀不到");
+      value.textContent = "—";
     });
-    return span;
+    return h("span", { class: "v2-row-change" }, h("span", { class: "visually-hidden" }, "近 30 天 "), value);
   }
+
 
   // ----- 頁尾 -----
 

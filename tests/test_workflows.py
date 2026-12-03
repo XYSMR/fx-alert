@@ -396,3 +396,21 @@ def test_daily_closes_are_deployed_and_checked():
     text = read("deploy-pages.yml")
     assert "daily_problems" in text
     assert "_site/daily" in text
+
+
+def test_deploy_marks_new_layout_for_first_time_visitors():
+    """V1：data.json 的 public_flags.new_layout 是 true 時，
+    部署在 index.html 標 data-layout-public="v2"。"""
+    steps = yaml.safe_load(read("deploy-pages.yml"))["jobs"]["deploy"]["steps"]
+    names = [s.get("name") for s in steps]
+    mark = names.index("Mark new layout for first-time visitors")
+    assert names.index("Assemble site") < mark < names.index("Generate config.js")
+    run = steps[mark]["run"]
+    assert '.get("new_layout") is True' in run, "只有布林 true 才標記"
+    assert 'data-layout-public="v2"' in run
+    assert "sys.exit" in run, "找不到 <html> 時部署失敗，不會默默沒標記"
+
+
+def test_index_html_tag_matches_deploy_marker():
+    html = (WF.parents[1] / "site" / "index.html").read_text(encoding="utf-8")
+    assert html.count('<html lang="zh-Hant-TW">') == 1

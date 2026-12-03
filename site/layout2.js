@@ -27,6 +27,7 @@
   // 沒有資料的期間要斷開，不畫成一條斜線：
   //   牌告：兩筆相隔超過 3 小時（11/14 起 24 小時檢查，正常不會超過 30 分鐘）
   //   收盤價：兩個收盤價相隔超過 4 天（週末是 3 天；連假或我們漏記才會超過）
+  // daily 的 4 天只在讀不到銀行營業日曆時使用（平常用 insertDailyGaps 依營業日判斷）
   const GAP_MS = Object.freeze({ history: 3 * 3600 * 1000, daily: 4 * DAY });
   const HERO = Object.freeze({
     title: "出國換外幣，不用每天盯匯率",
@@ -124,6 +125,37 @@
       out.push(points[i]);
     }
     return out;
+  }
+
+  /**
+   * 每日收盤價（daily）的斷線：兩個收盤日之間有「銀行有營業、卻沒有收盤價」的日子才斷開；
+   * 週末、國定假日、連假都照常接起來（PM 2026-12-03 選 A：用銀行營業日曆判斷，不用固定天數）。
+   * isBusinessDay(iso) 來自 data.json 的 bank_calendar（trips.js 的 makeCalendar，和換匯計畫同一份）。
+   */
+  function insertDailyGaps(points, isBusinessDay) {
+    const out = [];
+    for (let i = 0; i < points.length; i += 1) {
+      if (i > 0 && missedBusinessDay(taipeiDate(points[i - 1].t), taipeiDate(points[i].t), isBusinessDay)) {
+        out.push({ t: (points[i].t + points[i - 1].t) / 2, v: null });
+      }
+      out.push(points[i]);
+    }
+    return out;
+  }
+
+  /** from、to（不含）之間有沒有營業日 */
+  function missedBusinessDay(from, to, isBusinessDay) {
+    for (let ms = Date.parse(`${from}T00:00:00Z`) + DAY; ms < Date.parse(`${to}T00:00:00Z`); ms += DAY) {
+      if (isBusinessDay(new Date(ms).toISOString().slice(0, 10))) return true;
+    }
+    return false;
+  }
+
+  /** data.json 的 bank_calendar → isBusinessDay；讀不到 trips.js 時回傳 null（退回用固定天數判斷） */
+  function chartBusinessDay() {
+    const lib = window.FxTrips && window.FxTrips.lib;
+    if (!lib || !lib.makeCalendar || !S.data || !S.data.bank_calendar) return null;
+    return lib.makeCalendar(S.data.bank_calendar).isBusinessDay;
   }
 
   /** 這段期間的變動 %：第一點 → 最後一點（走勢圖標題和全部幣別共用） */
@@ -442,6 +474,12 @@
     if (window.FxAccount && window.FxAccount.login) window.FxAccount.login();
   }
 
+  /** 走勢圖的點加上斷線：7 天看相隔時間；30 天以上看營業日曆（讀不到日曆才退回 4 天） */
+  function chartPoints(points, source) {
+    const isBusinessDay = source === "daily" ? chartBusinessDay() : null;
+    return isBusinessDay ? insertDailyGaps(points, isBusinessDay) : insertGaps(points, GAP_MS[source]);
+  }
+
   async function loadJson(url) {
     if (!url) return null;
     if (S.cache.has(url)) return S.cache.get(url);
@@ -605,7 +643,7 @@
       plugins: target === null ? [] : [targetLinePlugin(target, `你的目標 ${formatTarget(target, c.rate)}`)],
       data: {
         datasets: [{
-          data: insertGaps(points, GAP_MS[range.source]).map((p) => ({ x: p.t, y: p.v })),
+          data: chartPoints(points, range.source).map((p) => ({ x: p.t, y: p.v })),
           spanGaps: false,
           borderColor: blue,
           backgroundColor: fill,
@@ -1665,7 +1703,7 @@
   }
 
   const exported = {
-    RANGES, GAP_MS, insertGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
+    RANGES, GAP_MS, insertGaps, insertDailyGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, shortStatusText, tickCount, converterModel, kpiCodes, listRows, initialCode,
     ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,

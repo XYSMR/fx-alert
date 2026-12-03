@@ -331,3 +331,19 @@ test("notificationclick：已經開著網站就切過去並跳到那個幣別；
   await fire(b.listeners, "notificationclick", { notification: { ...notification, data: { url: "https://attacker.com" } } });
   assert.deepEqual(b.opened, [SCOPE]);
 });
+
+// ---------- 標誌：到價線（PM 2026-12-04 選方向 A） ----------
+
+test("標誌：logo.svg 是網址列圖示（PNG 備用）、頁首有標誌；通知小圖示用透明底的 badge-96.png", () => {
+  const svg = read("icons/logo.svg");
+  assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64"/);
+  assert.ok(!/<script|on\w+=|href=/i.test(svg), "標誌裡沒有程式和外部連結");
+  for (const page of ["index.html", "privacy.html", "unsubscribe.html"]) {
+    const html = read(page);
+    assert.ok(html.indexOf('href="icons/logo.svg" type="image/svg+xml"') < html.indexOf('href="icons/icon-192.png" type="image/png"'), page);
+  }
+  assert.deepEqual(pngSize("icons/badge-96.png"), [96, 96]);
+  assert.ok(read("sw.js").includes('badge: "icons/badge-96.png"'));
+  assert.ok(read("index.html").includes('<img class="v2-brand-logo" src="icons/logo.svg" alt="" width="32" height="32">'));
+  assert.ok(read("layout2.js").includes('class: "v2-brand-logo", src: "icons/logo.svg", alt: "", width: "32", height: "32"'));
+});

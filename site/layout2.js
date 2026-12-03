@@ -501,7 +501,9 @@
       h("span", { class: "v2-live-short", "aria-hidden": "true" }, shortStatusText(s.text)));
     return h("header", { class: "v2-header" },
       h("div", { class: "v2-brand" },
-        h("h1", { class: "v2-brand-name" }, "FX Alert"),
+        // 標誌（到價線，icons/logo.svg）；寬高寫死，載入時不會位移
+        h("h1", { class: "v2-brand-name" },
+          h("img", { class: "v2-brand-logo", src: "icons/logo.svg", alt: "", width: "32", height: "32" }), "FX Alert"),
         h("p", { class: "v2-sub v2-brand-sub" }, "兆豐銀行現鈔匯率・出國換匯提醒")),
       h("div", { class: "v2-header-right" },
         live,

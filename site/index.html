@@ -9,6 +9,8 @@
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co http://127.0.0.1:54321; base-uri 'self'; form-action 'self'">
   <link rel="stylesheet" href="style.css">
+  <!-- 新版面（new_layout）的樣式：只作用在 .v2 底下，舊版不受影響 -->
+  <link rel="stylesheet" href="v2.css">
   <!-- PWA：可以加入手機主畫面（pwa.js、sw.js；說明見 docs/web-push.md） -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -159,6 +161,8 @@
   <!-- config.js 由部署產生（python -m fx_alert site-config）。登入功能關閉時裡面只有
        {"authEnabled": false}；supabase-js 不在這裡載入，只有開啟時才由 account.js 動態載入 -->
   <script src="config.js"></script>
+  <!-- layout.js 要在 flags.js 之前：先聽 fx:flags 事件 -->
+  <script src="layout.js"></script>
   <script src="flags.js"></script>
   <script src="trips.js"></script>
   <script src="push.js"></script>

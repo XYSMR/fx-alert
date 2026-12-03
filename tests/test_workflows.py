@@ -379,3 +379,12 @@ def test_push_private_key_comes_from_the_right_environment():
     assert staging.count("WEB_PUSH_PRIVATE_KEY: ${{ secrets.STAGING_WEB_PUSH_PRIVATE_KEY }}") == 2
     assert "secrets.WEB_PUSH_PRIVATE_KEY" not in staging
     assert "WEB_PUSH_PRIVATE_KEY" not in read("deploy-pages.yml")
+
+
+def test_new_layout_assets_are_deployed():
+    """新版面（new_layout）的檔案：國旗資料夾（含 MIT LICENSE）、layout.js、v2.css 都要部署"""
+    assembled = _assembled_paths()
+    for f in ("flags", "layout.js", "v2.css"):
+        assert f in assembled, f
+    site = WF.parents[1] / "site"
+    assert (site / "flags" / "LICENSE").exists()

@@ -72,7 +72,7 @@ async function setup({ trip = true, quick = true, signedIn = true } = {}) {
     },
   };
   const sandbox = vm.createContext({ window, document, clientFixture: client, confirm: () => behavior.confirm });
-  for (const file of ["trips.js", "account.js"]) {
+  for (const file of ["store.js", "trips.js", "account.js"]) {
     vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), sandbox);
   }
   const refresh = () => vm.runInContext("refresh()", sandbox);

@@ -76,7 +76,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir _site
-          cp -r site/index.html site/style.css site/app.js site/flags.js site/trips.js site/account.js site/vendor \
+          cp -r site/index.html site/style.css site/app.js site/flags.js site/store.js site/trips.js site/account.js site/vendor \
             site/data.json site/history site/daily site/unsubscribe.html site/unsubscribe.js site/privacy.html \
             site/pwa.js site/push.js site/sw.js site/manifest.webmanifest site/icons \
             site/layout.js site/layout2.js site/v2.css site/flags _site/

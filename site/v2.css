@@ -399,3 +399,34 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-check input { width: 16px; height: 16px; }
 .v2-advanced summary { cursor: pointer; font-size: 13px; }
 .v2-advanced[open] { display: flex; flex-direction: column; gap: 8px; }
+
+/* =====================================================================
+ * 最近的通知、通知設定、刪除帳號（新版面 PR 3c）：設計稿 8:239、8:259
+ * ===================================================================== */
+.v2-grid--settings { grid-template-columns: minmax(0, 1fr) 330px; }
+.v2-title--small { font-size: 16px; }
+.v2-notices, .v2-settings { display: flex; flex-direction: column; gap: 6px; }
+.v2-notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+/* 一行：時間、哪一個、內容（設計稿是同一行排開）；太窄時內容換到下一行，不會超出卡片 */
+.v2-notice-list li { display: flex; flex-wrap: wrap; gap: 2px 12px; min-width: 0; font-size: 13px; color: var(--text); }
+.v2-notice-list li > span { white-space: nowrap; }
+.v2-notice-when { font-variant-numeric: tabular-nums; }
+.v2-settings-summary { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-settings-summary div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.v2-settings-summary dt { color: var(--muted); }
+.v2-settings-summary dd { margin: 0; font-weight: 500; color: var(--text); text-align: right; }
+.v2-settings-body { display: flex; flex-direction: column; gap: 14px; }
+.v2-setting { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.v2-setting .v2-note { margin: 0; }
+.v2-window .v2-actions { align-items: flex-end; }
+/* 展開時通知設定變寬：放得下時段選單和推播的裝置列表 */
+.v2-grid--settings:has(.v2-settings.is-open) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+/* 推播區塊（push.js，和舊版同一份）：在新版面裡去掉舊版的外框 */
+.v2-settings .push-section { margin: 0; padding: 0; border: 0; }
+
+.v2-footer-links .v2-link--danger { font-size: 13px; }
+.v2-delete { display: flex; flex-direction: column; gap: 10px; border-color: var(--red); }
+.v2-delete p { margin: 0; font-size: 13px; }
+.v2-danger-text { color: var(--red); }
+.v2-flash { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--green-bg); color: var(--green); font-size: 14px; font-weight: 500; }
+.v2-setting .v2-check { align-self: flex-start; padding-bottom: 0; }

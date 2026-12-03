@@ -105,7 +105,8 @@
 
   const TRIP_COLUMNS = "id,currency,departure,amount,name,created_at,exchanged,remaining,exchange_count";
   const EXCHANGE_COLUMNS = "id,trip_id,amount,rate,exchanged_on";
-  const TRIP_NOTICE_COLUMNS = "trip_id,kind,sent_on,rate,rank,window_days";
+  // sent_at：新版面「最近的通知」要和到價通知一起依時間排序（新版面 PR 3c）
+  const TRIP_NOTICE_COLUMNS = "trip_id,kind,sent_on,sent_at,rate,rank,window_days";
   const TRIP_NOTICE_LIMIT = 100;
 
   /** 讀自己的旅程、換匯紀錄、旅程提醒紀錄；任何一個失敗就丟出錯誤 */

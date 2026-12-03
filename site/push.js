@@ -425,6 +425,22 @@
     box = null;
   }
 
+  /**
+   * 新版面「通知設定」摘要：這台裝置有沒有開啟推播（只讀）。
+   * web_push 沒開時 null；讀不到時 false（摘要寫「未開啟」，展開後的推播區塊會再同步一次）。
+   */
+  async function thisDeviceOn(client) {
+    if (!(window.FxFlags && window.FxFlags.isOn("web_push"))) return null;
+    try {
+      const sub = await currentSubscription();
+      if (!sub || !client) return false;
+      const { data, error } = await client.from("push_subscriptions").select("id").eq("endpoint", sub.endpoint);
+      return !error && Array.isArray(data) && data.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
   const exported = {
     STORAGE_KEY,
     RELATION,
@@ -444,6 +460,6 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   } else {
-    window.FxPush = { section, forgetThisDevice };
+    window.FxPush = { section, forgetThisDevice, thisDeviceOn };
   }
 })();

@@ -69,21 +69,7 @@
     return `${pct > 0 ? "▲" : "▼"} ${text}% 較前一營業日`;
   }
 
-  /** 迷你走勢線：值 → SVG polyline 的 points（寬 w、高 h，上下留 pad） */
-  function sparkPoints(values, w = 80, h = 28, pad = 2) {
-    const v = values.map(Number).filter(Number.isFinite);
-    if (v.length < 2) return "";
-    const min = Math.min(...v);
-    const max = Math.max(...v);
-    const span = max - min;
-    return v
-      .map((x, i) => {
-        const px = (i / (v.length - 1)) * w;
-        const py = span === 0 ? h / 2 : pad + (1 - (x - min) / span) * (h - pad * 2);
-        return `${px.toFixed(1)},${py.toFixed(1)}`;
-      })
-      .join(" ");
-  }
+
 
   /** 台灣時間的日期（YYYY-MM-DD） */
   function taipeiDate(ms) {
@@ -542,21 +528,9 @@
 
   // ----- 常用幣別卡 -----
 
+  // 常用幣別卡：幣別、匯率（1 JPY = … TWD）、較前一營業日。
+  // 迷你走勢線拿掉了（PM 2026-12-04：畫面擠壓時會跑出卡片；下面就有完整的走勢圖）
   function kpiCard(c) {
-    const spark = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    spark.setAttribute("class", "v2-kpi-spark");
-    spark.setAttribute("viewBox", "0 0 80 28");
-    spark.setAttribute("aria-hidden", "true");
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    line.setAttribute("fill", "none");
-    line.setAttribute("stroke-width", "1.5");
-    line.setAttribute("class", "v2-spark-line");
-    spark.append(line);
-    // 近 30 天的收盤價；讀到之後再畫（失敗就留空，不影響其他內容）
-    dailyOf(c).then((daily) => {
-      const since = taipeiDate(S.nowMs - 30 * DAY);
-      line.setAttribute("points", sparkPoints(daily.filter(([d]) => d >= since).map(([, r]) => r).concat([c.rate])));
-    }).catch(() => {});
     return h("button", {
       type: "button",
       class: "v2-card v2-kpi",
@@ -569,27 +543,17 @@
     h("span", { class: "v2-kpi-rate" },
       h("span", { class: "v2-kpi-unit" }, `1 ${c.code} =`), h("span", { class: "v2-kpi-num" }, c.rate),
       h("span", { class: "v2-kpi-unit" }, "TWD")),
-    h("span", { class: "v2-kpi-bottom" }, h("span", { class: "v2-change" }, dayChangeText(c.day_change_pct)), spark),
+    h("span", { class: "v2-kpi-bottom" }, h("span", { class: "v2-change" }, dayChangeText(c.day_change_pct))),
     // 按鈕的名稱直接用畫面上的字（念出來的和看到的一樣）；按了做什麼放在看不到的補充文字
     h("span", { class: "visually-hidden" }, "。顯示走勢和試算"));
   }
 
   function renderKpis() {
     const cards = kpiCodes(currencies()).map(byCode).filter(Boolean);
-    const row = h("section", { class: "v2-kpis", "aria-label": "常用幣別" }, ...cards.map(kpiCard));
-    // 手機版：左右滑，下面的圓點表示看到第幾張（只是指示，卡片本身可以用鍵盤 Tab 到）
-    const dots = h("div", { class: "v2-kpi-dots", "aria-hidden": "true" },
-      ...cards.map((_, i) => h("span", { class: "v2-kpi-dot", "data-on": i === 0 ? "true" : "false" })));
-    const sync = () => {
-      const first = row.firstElementChild;
-      if (!first) return;
-      const step = first.getBoundingClientRect().width + 12;
-      const i = Math.min(cards.length - 1, Math.max(0, Math.round(row.scrollLeft / step)));
-      [...dots.children].forEach((d, j) => d.setAttribute("data-on", String(i === j)));
-    };
-    row.addEventListener("scroll", sync, { passive: true });
-    return h("div", { class: "v2-kpi-wrap" }, row, dots);
+    // 桌機一列 4 張；900px 以下 2×2（手機也是，PM 2026-12-04：不用左右滑和圓點，4 種一次看到）
+    return h("section", { class: "v2-kpis", "aria-label": "常用幣別" }, ...cards.map(kpiCard));
   }
+
 
   // ----- 走勢圖 -----
 
@@ -1772,7 +1736,7 @@
 
   const exported = {
     yStep, RANGES, GAP_MS, insertGaps, insertDailyGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
-    decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
+    decodeDaily, byPopularity, dayChangeText, taipeiDate, seriesForRange, rangeSummary,
     statusView, shortStatusText, tickCount, converterModel, kpiCodes, listRows, initialCode,
     ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,
     NOTICE_COLLAPSED, NOTICE_MAX, noticeTime, noticeItems, settingsSummary,

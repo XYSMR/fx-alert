@@ -82,7 +82,6 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 /* 「1 JPY =」自己一行（手機卡片窄也不會把數字擠斷）；「TWD」接在數字後面 */
 .v2-kpi-unit:first-child { flex-basis: 100%; line-height: 1.3; }
 .v2-kpi-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.v2-kpi-spark { width: 80px; height: 28px; flex: none; }
 
 /* 漲跌：一律灰色（▲▼ 只表示方向，不帶顏色） */
 .v2-change { font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
@@ -200,7 +199,6 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
 /* ---------- 常用幣別 ---------- */
 .v2-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.v2-spark-line { stroke: var(--blue); }
 
 /* ---------- 走勢圖＋試算 ---------- */
 .v2-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
@@ -432,7 +430,7 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
  * ===================================================================== */
 
 /* 桌機：短的狀態、短的按鈕字、滑動圓點都不顯示 */
-.v2-live-short, .v2-label-short, .v2-kpi-dots { display: none; }
+.v2-live-short, .v2-label-short { display: none; }
 
 @media (max-width: 900px) {
   .v2-grid, .v2-grid--settings, .v2-grid--settings:has(.v2-settings.is-open) { grid-template-columns: minmax(0, 1fr); }
@@ -461,22 +459,15 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   .v2-hero-cta { align-items: stretch; text-align: center; }
   .v2-hero-cta .v2-btn { width: 100%; justify-content: center; padding: 10px 16px; }
 
-  /* 常用幣別：左右滑＋圓點（設計稿 8:315、8:346） */
-  .v2-kpis {
-    display: flex;
-    gap: 12px;
-    margin: 0 -16px;
-    padding: 0 16px 2px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding: 0 16px;
-    scrollbar-width: none;
-  }
-  .v2-kpis::-webkit-scrollbar { display: none; }
-  .v2-kpi { flex: 0 0 200px; scroll-snap-align: start; }
-  .v2-kpi-dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
-  .v2-kpi-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); }
-  .v2-kpi-dot[data-on="true"] { background: var(--blue); }
+  /* 常用幣別：2×2（PM 2026-12-04：不用左右滑＋圓點；電腦的窄視窗用滑鼠也滑得到）。
+     卡片窄，數字縮到 24px 才放得下「33.2200 TWD」 */
+  .v2-kpis { gap: 12px; }
+  .v2-kpi { padding: 14px 12px; gap: 6px; }
+  .v2-kpi-top { gap: 8px; }
+  .v2-kpi-name { font-size: 14px; }
+  .v2-kpi-rate { font-size: clamp(16px, 5.4vw, 24px); column-gap: 4px; } /* 依螢幕寬度縮，4 張的「TWD」都和數字同一行 */
+  .v2-kpi-unit { font-size: 12px; }
+  .v2-change { font-size: 12px; white-space: normal; }
 
   /* 走勢圖：期間在標題下面、圖改矮（設計稿 8:351） */
   .v2-card { padding: 20px 16px; }
@@ -489,9 +480,6 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   .v2-row-main { gap: 8px; }
   .v2-row-name { word-break: keep-all; }
   .v2-row-code { display: block; }
-  /* 常用幣別卡：「較前一營業日」比設計稿的「今天」長，迷你走勢放不下時換到下一行，不壓到文字 */
-  .v2-kpi-bottom { flex-wrap: wrap; row-gap: 6px; }
-  .v2-kpi-spark { margin-left: auto; }
   .v2-list:not(.v2-list--me) .v2-row-action { display: none; }
   .v2-list--me .v2-row-action { width: 100%; text-align: right; }
 

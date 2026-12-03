@@ -288,7 +288,7 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
 /* ---------- 旅程卡 ---------- */
 .v2-trip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
-.v2-trip-grid--one { grid-template-columns: minmax(0, 1fr) 330px; }
+.v2-trip-grid--solo { grid-template-columns: minmax(0, 1fr); }
 .v2-trip { display: flex; flex-direction: column; gap: 12px; }
 .v2-trip-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .v2-trip-head .v2-sub { margin: 2px 0 0; font-size: 13px; }
@@ -308,26 +308,11 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 .v2-records li { display: grid; grid-template-columns: 60px 1fr 80px auto; gap: 8px; align-items: center; font-size: 13px; }
 .v2-records .v2-confirm { grid-column: 1 / -1; }
 
-/* 新增旅程（虛線卡） */
-.v2-trip-add {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 20px 22px;
-  border: 2px dashed var(--border);
-  border-radius: 14px;
-  background: transparent;
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-}
-.v2-trip-add:hover { border-color: var(--blue); }
-.v2-trip-add:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-.v2-trip-add-plus { font-size: 30px; font-weight: 700; line-height: 1; color: var(--blue); }
-.v2-trip-add-title { font-size: 16px; font-weight: 700; color: var(--blue); }
-.v2-trip-add-text { font-size: 13px; color: var(--muted); }
+/* 還沒有旅程的空白狀態（新增入口只有標題右邊的「＋ 新增旅程」） */
+.v2-trip-empty { display: flex; flex-direction: column; gap: 6px; border-style: dashed; }
+.v2-trip-empty-title { margin: 0; font-size: 16px; font-weight: 700; }
+.v2-trip-empty .v2-note { margin: 0; }
+
 .v2-trip-full { align-self: center; text-align: center; }
 
 /* ---------- 表單（原地展開） ---------- */
@@ -441,7 +426,6 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 @media (max-width: 900px) {
   .v2-grid, .v2-grid--settings, .v2-grid--settings:has(.v2-settings.is-open) { grid-template-columns: minmax(0, 1fr); }
   .v2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .v2-trip-grid--one { grid-template-columns: minmax(0, 1fr) minmax(0, 260px); }
 }
 
 @media (max-width: 640px) {
@@ -506,8 +490,7 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
 
   /* ---------- 登入版（設計稿沒有手機版：同樣原則改成單欄） ---------- */
   .v2-section-title { font-size: 18px; }
-  .v2-trip-grid, .v2-trip-grid--one { grid-template-columns: minmax(0, 1fr); }
-  .v2-trip-add { padding: 16px; }
+  .v2-trip-grid { grid-template-columns: minmax(0, 1fr); }
   .v2-form-grid { grid-template-columns: minmax(0, 1fr); }
   .v2-trip-meta { flex-wrap: wrap; }
 

@@ -198,12 +198,22 @@
     return width > 0 && width < 480 ? 3 : 5;
   }
 
+  /** Y 軸刻度間距：從 yRange 的 step 開始，刻度太多就加倍（手機最多 4 個、桌機最多 6 個） */
+  function yStep(y, width) {
+    const most = width > 0 && width < 480 ? 4 : 6;
+    let step = y.step || (y.max - y.min) / 4;
+    if (!(step > 0)) return undefined;
+    while ((y.max - y.min) / step + 1 > most) step *= 2;
+    return Number(step.toFixed(10));
+  }
+
   /** 試算：台幣 → 這個幣別約可換到多少（沿用 app.js 的 converterView） */
   function converterModel(twd, c) {
     if (!c) return { error: "還沒有匯率資料，暫時無法試算" };
     const v = app.converterView(twd, c.rate, null, c.name);
     if (v.error) return { error: v.error };
-    return { amount: new Intl.NumberFormat("zh-TW").format(v.nowAmount), rateLine: `↓ 匯率 ${c.rate}` };
+    // D01：寫出換算方向和單位（1 外幣要多少台幣），不只一個數字
+    return { amount: new Intl.NumberFormat("zh-TW").format(v.nowAmount), rateLine: `↓ 1 ${c.name}約需 ${c.rate} 元台幣` };
   }
 
   /** 常用幣別卡上的幣別（常用排序前 4 種） */
@@ -430,6 +440,7 @@
     selected: null,
     range: DEFAULT_RANGE,
     expanded: false,
+    returnTo: null, // U01：從其他幣別清單選的幣別（「回到其他幣別」用）
     rendered: false,
     cache: new Map(), // url → 解碼後的資料
     me: { loggedIn: false }, // fx:session（account.js）：登入狀態、email、到價提醒、trip_plan
@@ -551,11 +562,14 @@
       class: "v2-card v2-kpi",
       "data-code": c.code,
       "aria-pressed": String(c.code === S.selected),
-      "aria-label": `${c.name} ${c.code}：${c.rate}，${dayChangeText(c.day_change_pct)}。顯示走勢和試算`,
+      "aria-label": `${c.name} ${c.code}：1 ${c.code} = ${c.rate} 台幣，${dayChangeText(c.day_change_pct)}。顯示走勢和試算`,
       onclick: () => select(c.code),
     },
     h("span", { class: "v2-kpi-top" }, flag(c.code), h("span", { class: "v2-kpi-name" }, `${c.name} ${c.code}`)),
-    h("span", { class: "v2-kpi-rate" }, c.rate),
+    // D01：1 JPY = 0.2088 TWD（數字照兆豐牌告的小數位數，不截斷）
+    h("span", { class: "v2-kpi-rate" },
+      h("span", { class: "v2-kpi-unit" }, `1 ${c.code} =`), h("span", { class: "v2-kpi-num" }, c.rate),
+      h("span", { class: "v2-kpi-unit" }, "TWD")),
     h("span", { class: "v2-kpi-bottom" }, h("span", { class: "v2-change" }, dayChangeText(c.day_change_pct)), spark));
   }
 
@@ -595,9 +609,15 @@
     return h("section", { class: "v2-card v2-chart", "aria-labelledby": "v2-chart-title" },
       h("div", { class: "v2-card-head" },
         h("div", {},
-          h("h2", { class: "v2-title", id: "v2-chart-title" }, "走勢"),
+          // tabindex -1：從清單選幣別後把焦點移到這裡（鍵盤、螢幕閱讀器知道結果在哪）
+          h("h2", { class: "v2-title", id: "v2-chart-title", tabindex: "-1" }, "走勢"),
           h("p", { class: "v2-sub", id: "v2-chart-summary" }, "讀取中…")),
         tabs),
+      // U01：從其他幣別清單選的才顯示，按了回到剛才那一列（清單維持展開）
+      h("p", { class: "v2-back", id: "v2-back-wrap", hidden: true },
+        h("button", { type: "button", class: "v2-link", id: "v2-back-list", onclick: backToList }, "↩ 回到其他幣別")),
+      // D01：Y 軸的單位和資料來源
+      h("p", { class: "v2-chart-unit", id: "v2-chart-unit" }, ""),
       h("div", { class: "v2-chart-box" }, h("canvas", { id: "v2-chart-canvas", role: "img", "aria-label": "走勢圖" })));
   }
 
@@ -608,6 +628,8 @@
     const summary = document.getElementById("v2-chart-summary");
     if (!c || !title) return;
     title.textContent = `${c.name}走勢`;
+    const unit = document.getElementById("v2-chart-unit");
+    if (unit) unit.textContent = `台幣／1 ${c.name}・兆豐銀行現鈔賣出匯率`;
     const range = RANGES.find((r) => r.key === S.range);
     let points;
     try {
@@ -693,7 +715,14 @@
             max: y.max,
             grid: { color: border },
             border: { display: false },
-            ticks: { display: false, maxTicksLimit: 5 },
+            // D02：顯示價格刻度（4 位小數，和兆豐牌告一樣）。刻度間距沿用 yRange（持平時不會放大成誇張的波動），
+            // 手機最多 4 個、桌機最多 6 個
+            ticks: {
+              color: muted,
+              font: { size: 11 },
+              stepSize: yStep(y, canvas.clientWidth),
+              callback: (v) => Number(v).toFixed(4),
+            },
           },
         },
       },
@@ -764,7 +793,7 @@
   function renderList() {
     const rows = listRows(currencies(), S.expanded).map((c) =>
       h("li", { class: c.code === S.selected ? "v2-row is-current" : "v2-row", "data-code": c.code },
-        h("button", { type: "button", class: "v2-row-main", onclick: () => select(c.code),
+        h("button", { type: "button", class: "v2-row-main", onclick: () => selectFromList(c.code),
           "aria-current": c.code === S.selected ? "true" : null,
           "aria-label": `${c.name} ${c.code}：${c.rate}。顯示走勢和試算` },
         flag(c.code),
@@ -780,7 +809,7 @@
     // v2-list--me：登入後每列有「設定提醒」（手機版換到第二行）；訪客的手機版不顯示這一欄（設計稿 8:398）
     return h("section", { class: S.me.loggedIn ? "v2-card v2-list v2-list--me" : "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
       h("div", { class: "v2-card-head v2-list-head" },
-        h("h2", { class: "v2-title", id: "v2-list-title" }, "全部幣別"),
+        h("h2", { class: "v2-title", id: "v2-list-title" }, "其他幣別"), // U05：清單不含上面 4 張卡片的幣別
         h("p", { class: "v2-sub" }, "現金賣出・30 天變動")),
       h("ul", { class: "v2-rows" }, ...rows),
       total > LIST_COLLAPSED
@@ -1694,7 +1723,46 @@
   }
 
   function select(code) {
+    S.returnTo = null;
+    const back = document.getElementById("v2-back-wrap");
+    if (back) back.hidden = true;
     selectCode(code);
+  }
+
+  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+  /** 走勢圖的標題已經在畫面上半部（看得到結果）就不捲動 */
+  function chartInView() {
+    const el = document.getElementById("v2-chart-title");
+    if (!el) return true;
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight * 0.6;
+  }
+
+  /**
+   * U01：從其他幣別清單選幣別。走勢圖不在畫面上就捲過去（尊重「減少動態效果」），
+   * 焦點移到走勢圖標題；顯示「回到其他幣別」，按了回到剛才那一列。
+   */
+  function selectFromList(code) {
+    select(code);
+    S.returnTo = code;
+    const back = document.getElementById("v2-back-wrap");
+    if (back) back.hidden = false;
+    const title = document.getElementById("v2-chart-title");
+    if (!chartInView() && title) {
+      title.closest(".v2-chart")?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    }
+    title?.focus({ preventScroll: true });
+  }
+
+  function backToList() {
+    const code = S.returnTo;
+    S.returnTo = null;
+    document.getElementById("v2-back-wrap").hidden = true;
+    const row = document.querySelector(`#v2-list .v2-row[data-code="${code}"] .v2-row-main`);
+    if (!row) return;
+    row.closest(".v2-row").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+    row.focus({ preventScroll: true });
   }
 
   function onLayout(e) {
@@ -1702,7 +1770,7 @@
   }
 
   const exported = {
-    RANGES, GAP_MS, insertGaps, insertDailyGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
+    yStep, RANGES, GAP_MS, insertGaps, insertDailyGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
     statusView, shortStatusText, tickCount, converterModel, kpiCodes, listRows, initialCode,
     ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,

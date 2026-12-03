@@ -182,7 +182,7 @@ test("statusView：拿掉符號和括號裡的「多久以前」", () => {
 test("converterModel：台幣 ÷ 匯率，千分位；沒有資料時給說明", () => {
   const m = v.converterModel(10000, { rate: "0.2091", name: "日圓" });
   assert.equal(m.amount, "47,824");
-  assert.equal(m.rateLine, "↓ 匯率 0.2091");
+  assert.equal(m.rateLine, "↓ 1 日圓約需 0.2091 元台幣");
   assert.ok(v.converterModel(10000, null).error);
   assert.ok(v.converterModel(null, { rate: "0.2091", name: "日圓" }).error);
 });
@@ -468,4 +468,48 @@ test("新增旅程只有標題右邊的按鈕；沒有旅程時顯示空白狀�
   assert.ok(src.includes("v2-trip-empty"));
   const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
   assert.ok(!css.includes(".v2-trip-add"), "舊樣式已刪除");
+});
+
+// ---------- 2026-12-03 審查：五項改善 ----------
+
+test("U05：清單標題是「其他幣別」（不含上面 4 張卡片的幣別）", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('id: "v2-list-title" }, "其他幣別"'));
+  assert.ok(!src.includes('id: "v2-list-title" }, "全部幣別"'));
+});
+
+test("D01：卡片寫 1 JPY = 0.2088 TWD，走勢圖寫單位和來源，試算寫 1 日圓約需多少台幣", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes("`1 ${c.code} =`") && src.includes('"TWD"'));
+  assert.ok(src.includes("`台幣／1 ${c.name}・兆豐銀行現鈔賣出匯率`"));
+  assert.equal(v.converterModel(10000, { rate: "0.0013", name: "越南盾" }).rateLine, "↓ 1 越南盾約需 0.0013 元台幣", "小數不截斷");
+});
+
+test("D02：Y 軸顯示刻度；手機最多 4 個、桌機最多 6 個；持平時沿用 yRange 的最小範圍", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(!src.includes("ticks: { display: false, maxTicksLimit: 5 }"));
+  const y = { min: 0.2050, max: 0.2130, step: 0.001 };
+  const count = (step) => Math.round((y.max - y.min) / step) + 1;
+  assert.ok(count(v.yStep(y, 375)) <= 4);
+  assert.ok(count(v.yStep(y, 700)) <= 6);
+  assert.equal(v.yStep({ min: 0.2, max: 0.21, step: 0.002 }, 700), 0.002, "本來就不多：照 yRange");
+  assert.equal(v.yStep({ min: 1, max: 1, step: 0 }, 700), undefined);
+});
+
+test("U01：從清單選幣別 → 捲到走勢圖（尊重減少動態效果）、焦點到標題、可回到原本那一列", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('class: "v2-row-main", onclick: () => selectFromList(c.code)'));
+  assert.ok(src.includes("prefers-reduced-motion: reduce"));
+  assert.ok(src.includes('id: "v2-chart-title", tabindex: "-1"'));
+  assert.ok(src.includes("if (!chartInView() && title)"), "已經看得到走勢圖就不捲動");
+  assert.ok(src.includes("↩ 回到其他幣別"));
+  const back = src.slice(src.indexOf("function backToList"), src.indexOf("function backToList") + 600);
+  assert.ok(!back.includes("S.expanded"), "回到清單時不改展開狀態");
+});
+
+test("A01：按鈕、區間切換、試算欄位、清單連結的可點高度至少 44px（區間 40px＋外框）", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  for (const rule of [".v2-btn { min-height: 44px", ".v2-tab { min-height: 40px", ".v2-currency-select { min-height: 44px",
+    ".v2-amount { min-height: 44px"]) assert.ok(css.includes(rule), rule);
+  assert.match(css, /\.v2-row-action \.v2-link,\s*\.v2-list-more \.v2-link,\s*\.v2-back \.v2-link \{[^}]*min-height: 44px/);
 });

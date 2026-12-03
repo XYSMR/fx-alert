@@ -51,6 +51,9 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 ```
 
 關閉：`update public.feature_flags set enabled = false where flag = 'new_layout';`
+- **緊急退回舊版（V2）**：網址加 `?layout=v1`（`https://xysmr.github.io/fx-alert/?layout=v1`）這次一律用舊版，
+  並忘掉這台裝置記住的新版；這一頁登入也不會重新記住。下次打開（沒有參數）照原本的規則。
+  只能退回舊版，`?layout=v2` 等其他值都沒有作用。
 
 ## PR
 
@@ -149,7 +152,7 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 
 | PR | 內容 | 什麼時候合併 |
 |---|---|---|
-| **V2** | 網址參數 `?layout=v1`：打開就用舊版，並忘掉這台裝置記住的新版（之後登入照 flag 判斷）；有測試 | **12/12 檢查點之前**（kill switch 的補強，階段 1 開始前就要有） |
+| **V2** | 網址參數 `?layout=v1`：打開就用舊版，並忘掉這台裝置記住的新版（之後登入照 flag 判斷）；有測試 | **12/12 檢查點之前**（kill switch 的補強，階段 1 開始前就要有）——本 PR |
 | **V1** | `build-site` 把「new_layout 對所有人開啟」（`enabled = true` 且 `rollout = 100`）寫進 `data.json` 的公開欄位；`layout.js` 讀到就讓訪客也用新版；關掉時訪客下一次產生網站資料後回到舊版；公開欄位不含任何個人資料；有測試 | 階段 2 之後、階段 3 之前 |
 
 ### 1. 12/12 檢查點（全部打勾才進階段 1）
@@ -174,7 +177,9 @@ update public.feature_flags set enabled = true, rollout = 0, allowed_roles = '{a
 1. **Google 登入的發布狀態**：PM 到 Google Cloud Console（正式專案用的 OAuth 用戶端）→ OAuth 同意畫面，確認「發布狀態」。
    如果是 **Testing**，只有「測試使用者」名單裡的帳號能登入：先把兩位組員的 Gmail 加進測試使用者（PM 操作；Gmail 不寫進 repo）。
 2. **組員各登入正式網站一次**：登入才會建立 `profiles`；之後唯讀 SQL 確認多了兩個 user（只看數量，不列 Email）。
-3. **設成 beta**：正式專案 SQL Editor，`where` 只對這兩個帳號、`returning` 只回角色和筆數；先截圖給 PM 確認是 fx-alert（PRODUCTION）再執行。
+3. **設成 beta（PM 2026-12-03 決定：Email 由 PM 自己填）**：Claude 把 SQL 貼進正式專案的 SQL Editor，
+   Email 的位置留成 `'這裡填組員1'`、`'這裡填組員2'`；PM 確認是 fx-alert（PRODUCTION）後自己填入 Email、按 Run。
+   `returning` 只回角色和筆數；Claude 之後只用唯讀 SQL 確認 beta 的數量，不看、不記錄組員的 Email。
 4. **開 beta**：`update public.feature_flags set allowed_roles = '{admin,beta}' where flag = 'new_layout' returning …`（同樣先截圖確認）。
 5. 修改紀錄補兩列（角色、flag），請組員重新整理確認看到新版。
 
@@ -239,7 +244,7 @@ returning flag, enabled, rollout, allowed_roles, updated_at;
 
 ## 之後的待辦
 
-- V2：`?layout=v1`（12/12 檢查點之前）
+- V2：`?layout=v1`（12/12 檢查點之前；本 PR）
 - V1：訪客的新版面公開開關（階段 2 之後）
 - 階段 4：全面開放、穩定兩週後移除舊版程式和 new_layout flag（R1～R4）
 - `flag_changes` 表：用 trigger 自動記錄 `feature_flags` 每次修改的舊值、新值和時間（Demo 後）

@@ -4,6 +4,8 @@
 // - 登出（訪客）時：這台裝置之前記住要用新版，就用新版。flag 沒辦法判斷訪客，所以用這個方式只對你的裝置開。
 // - 登入後 flag 是關的：忘掉這台裝置的紀錄，回到舊版（kill switch 也會在下次登入時生效）。
 // - 新版的畫面（layout2.js）還沒載入時一律用舊版：不會出現空白頁。
+// - 網址有 ?layout=v1（緊急退回舊版用，開放計畫的 V2）：這次一律用舊版，並忘掉這台裝置記住的新版。
+//   之後再打開時照原本的規則（登入時看 flag）。只能退回舊版，沒有強制開新版的網址。
 //
 // 結果寫在 <html data-layout="v1|v2">，並發出 fx:layout 事件讓新版重畫。
 "use strict";
@@ -17,6 +19,15 @@
   function decideLayout({ loggedIn, flagOn, remembered }) {
     if (loggedIn) return flagOn ? V2 : V1;
     return remembered ? V2 : V1;
+  }
+
+  /** 網址是不是要求退回舊版（?layout=v1）；其他值、沒有參數都是 false */
+  function forcedOldLayout(search) {
+    try {
+      return new URLSearchParams(String(search || "")).get("layout") === V1;
+    } catch {
+      return false;
+    }
   }
 
   /** 讀這台裝置的紀錄；無痕模式等讀不到時當作沒有 */
@@ -57,9 +68,12 @@
   }
 
   function start(win) {
-    wanted = decideLayout({ loggedIn: false, flagOn: false, remembered: readRemembered(win.localStorage) });
+    const forced = forcedOldLayout(win.location && win.location.search);
+    if (forced) writeRemembered(win.localStorage, false); // ?layout=v1：忘掉這台裝置記住的新版
+    wanted = forced ? V1 : decideLayout({ loggedIn: false, flagOn: false, remembered: readRemembered(win.localStorage) });
     apply(win);
     win.document.addEventListener("fx:flags", (event) => {
+      if (forced) return; // 這次一律舊版，也不重新記住新版（下次打開才照 flag）
       const { loggedIn, flags } = event.detail || {};
       const flagOn = Boolean(flags && flags.new_layout);
       if (loggedIn) writeRemembered(win.localStorage, flagOn);
@@ -68,7 +82,7 @@
     });
   }
 
-  const exported = { STORAGE_KEY, decideLayout, readRemembered, writeRemembered, effectiveLayout };
+  const exported = { STORAGE_KEY, decideLayout, forcedOldLayout, readRemembered, writeRemembered, effectiveLayout };
   if (typeof module !== "undefined" && module.exports) {
     module.exports = exported;
   } else {

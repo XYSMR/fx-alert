@@ -152,6 +152,19 @@
     return { tone, text };
   }
 
+  /** 手機版頁首的短狀態（設計稿 8:307「資料正常・02:05」）：拿掉日期和「更新」 */
+  function shortStatusText(text) {
+    return String(text || "")
+      .replace(/\d{1,2}\/\d{1,2}\s+/, "")
+      .replace(/\s*更新$/, "")
+      .trim();
+  }
+
+  /** 走勢圖 X 軸要幾個日期：窄的圖（手機）3 個，其他 5 個 */
+  function tickCount(width) {
+    return width > 0 && width < 480 ? 3 : 5;
+  }
+
   /** 試算：台幣 → 這個幣別約可換到多少（沿用 app.js 的 converterView） */
   function converterModel(twd, c) {
     if (!c) return { error: "還沒有匯率資料，暫時無法試算" };
@@ -445,7 +458,10 @@
 
   function renderHeader() {
     const s = statusView(S.status);
-    const live = h("span", { class: "v2-live", id: "v2-live", "data-tone": s.tone, role: "status" }, s.text);
+    // 手機版（CSS）只顯示短的那段；螢幕報讀器只讀完整的（短的 aria-hidden）
+    const live = h("span", { class: "v2-live", id: "v2-live", "data-tone": s.tone, role: "status" },
+      h("span", { class: "v2-live-full" }, s.text),
+      h("span", { class: "v2-live-short", "aria-hidden": "true" }, shortStatusText(s.text)));
     return h("header", { class: "v2-header" },
       h("div", { class: "v2-brand" },
         h("h1", { class: "v2-brand-name" }, "FX Alert"),
@@ -458,7 +474,9 @@
         S.me.loggedIn
           ? h("button", { type: "button", class: "v2-link", onclick: () => window.FxAccount?.logout() }, "登出")
           : S.data && S.data.auth !== false
-            ? h("button", { type: "button", class: "v2-btn", onclick: login }, "用 Google 登入")
+            ? h("button", { type: "button", class: "v2-btn", onclick: login, "aria-label": "用 Google 登入" },
+              h("span", { class: "v2-label-full", "aria-hidden": "true" }, "用 Google 登入"),
+              h("span", { class: "v2-label-short", "aria-hidden": "true" }, "登入"))
             : null));
   }
 
@@ -503,8 +521,20 @@
   }
 
   function renderKpis() {
-    return h("section", { class: "v2-kpis", "aria-label": "常用幣別" },
-      ...kpiCodes(currencies()).map(byCode).map(kpiCard));
+    const cards = kpiCodes(currencies()).map(byCode).filter(Boolean);
+    const row = h("section", { class: "v2-kpis", "aria-label": "常用幣別" }, ...cards.map(kpiCard));
+    // 手機版：左右滑，下面的圓點表示看到第幾張（只是指示，卡片本身可以用鍵盤 Tab 到）
+    const dots = h("div", { class: "v2-kpi-dots", "aria-hidden": "true" },
+      ...cards.map((_, i) => h("span", { class: "v2-kpi-dot", "data-on": i === 0 ? "true" : "false" })));
+    const sync = () => {
+      const first = row.firstElementChild;
+      if (!first) return;
+      const step = first.getBoundingClientRect().width + 12;
+      const i = Math.min(cards.length - 1, Math.max(0, Math.round(row.scrollLeft / step)));
+      [...dots.children].forEach((d, j) => d.setAttribute("data-on", String(i === j)));
+    };
+    row.addEventListener("scroll", sync, { passive: true });
+    return h("div", { class: "v2-kpi-wrap" }, row, dots);
   }
 
   // ----- 走勢圖 -----
@@ -609,7 +639,8 @@
             // 頭尾和中間平均 5 個日期（設計稿：11/03、11/10…12/01）
             afterBuildTicks: (axis) => {
               const span = axis.max - axis.min;
-              axis.ticks = [0, 1, 2, 3, 4].map((i) => ({ value: axis.min + (span * i) / 4 }));
+              const n = tickCount(axis.chart.width);
+              axis.ticks = [...Array(n).keys()].map((i) => ({ value: axis.min + (span * i) / (n - 1) }));
             },
             ticks: {
               color: muted,
@@ -698,7 +729,8 @@
           "aria-current": c.code === S.selected ? "true" : null,
           "aria-label": `${c.name} ${c.code}：${c.rate}。顯示走勢和試算` },
         flag(c.code),
-        h("span", { class: "v2-row-name" }, `${c.name} ${c.code}`),
+        // 代碼另外一個 span：手機版名稱一行、代碼一行（設計稿 8:402「美元／USD」），不會從字中間斷開
+        h("span", { class: "v2-row-name" }, `${c.name} `, h("span", { class: "v2-row-code" }, c.code)),
         h("span", { class: "v2-row-rate" }, c.rate),
         listChange(c)),
         h("span", { class: "v2-row-action" },
@@ -706,7 +738,8 @@
           h("button", { type: "button", class: "v2-link", onclick: () => (S.me.loggedIn ? openRule(c.code) : login()) }, "設定提醒"))));
     const total = currencies().length;
     const unsupported = Array.isArray(S.data.unsupported) ? S.data.unsupported : [];
-    return h("section", { class: "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
+    // v2-list--me：登入後每列有「設定提醒」（手機版換到第二行）；訪客的手機版不顯示這一欄（設計稿 8:398）
+    return h("section", { class: S.me.loggedIn ? "v2-card v2-list v2-list--me" : "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
       h("div", { class: "v2-card-head v2-list-head" },
         h("h2", { class: "v2-title", id: "v2-list-title" }, "全部幣別"),
         h("p", { class: "v2-sub" }, "現金賣出・30 天變動")),
@@ -1607,7 +1640,7 @@
   const exported = {
     RANGES, GAP_MS, insertGaps, rangeChangePct, HERO, KPI_COUNT, LIST_COLLAPSED, GUEST_CONVERTER_HINT, DISCLAIMER,
     decodeDaily, byPopularity, dayChangeText, sparkPoints, taipeiDate, seriesForRange, rangeSummary,
-    statusView, converterModel, kpiCodes, listRows, initialCode,
+    statusView, shortStatusText, tickCount, converterModel, kpiCodes, listRows, initialCode,
     ruleStatus, distanceText, ruleRowModel, sortRulesByPopularity,
     NOTICE_COLLAPSED, NOTICE_MAX, noticeTime, noticeItems, settingsSummary,
     TRIP_STEP_LABELS, TRIP_NOTE, ADD_TRIP_TEXT, monthDay, tripTitle, tripCardModel, targetOf, formatTarget, targetLine,
@@ -1627,7 +1660,9 @@
       const live = document.getElementById("v2-live");
       if (live) {
         const s = statusView(S.status);
-        live.textContent = s.text;
+        live.replaceChildren(
+          h("span", { class: "v2-live-full" }, s.text),
+          h("span", { class: "v2-live-short", "aria-hidden": "true" }, shortStatusText(s.text)));
         live.setAttribute("data-tone", s.tone);
       }
     });

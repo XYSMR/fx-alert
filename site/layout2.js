@@ -212,15 +212,15 @@
   }
 
   /**
-   * 全部幣別：
-   *   收起：跳過常用幣別卡上已有的 4 種，從下一個常用幣別開始列 6 種
-   *   展開：全部（含卡片上的），照常用排序，每個幣別都找得到「設定提醒」
+   * 全部幣別：收起、展開都跳過常用幣別卡上已有的 4 種，照常用排序（PM 2026-12-03：兩邊順序一致，
+   * 展開只會往下多出幾列，上面的列不動）。
+   *   收起：前 6 種；展開：其他全部
+   * 卡片上的幣別要設提醒：「我的到價提醒」的「＋ 新增提醒」可以選任何幣別。
    */
   function listRows(currencies, expanded) {
-    const sorted = byPopularity(currencies);
-    if (expanded) return sorted;
     const onCards = new Set(kpiCodes(currencies));
-    return sorted.filter((c) => !onCards.has(c.code)).slice(0, LIST_COLLAPSED);
+    const others = byPopularity(currencies).filter((c) => !onCards.has(c.code));
+    return expanded ? others : others.slice(0, LIST_COLLAPSED);
   }
 
   /** 一開始選哪個幣別：網址 #JPY → 上次選的 → 最常用的 */
@@ -775,7 +775,7 @@
         h("span", { class: "v2-row-action" },
           // 登入後：已經有提醒就打開那一列的編輯，沒有就在「我的到價提醒」原地新增（PR 3b）
           h("button", { type: "button", class: "v2-link", onclick: () => (S.me.loggedIn ? openRule(c.code) : login()) }, "設定提醒"))));
-    const total = currencies().length;
+    const total = listRows(currencies(), true).length; // 卡片以外的幣別數
     const unsupported = Array.isArray(S.data.unsupported) ? S.data.unsupported : [];
     // v2-list--me：登入後每列有「設定提醒」（手機版換到第二行）；訪客的手機版不顯示這一欄（設計稿 8:398）
     return h("section", { class: S.me.loggedIn ? "v2-card v2-list v2-list--me" : "v2-card v2-list", id: "v2-list", "aria-labelledby": "v2-list-title" },
@@ -788,9 +788,9 @@
           h("button", { type: "button", class: "v2-link", "aria-expanded": String(S.expanded), onclick: () => {
             S.expanded = !S.expanded;
             document.getElementById("v2-list").replaceWith(renderList());
-          } }, S.expanded ? "收起 ▴" : `看全部 ${total} 種幣別 ▾`))
+          } }, S.expanded ? "收起 ▴" : `看其他 ${total - LIST_COLLAPSED} 種幣別 ▾`))
         : null,
-      // 展開「看全部」之後才顯示（收合時不需要知道）
+      // 展開之後才顯示（收合時不需要知道）
       unsupported.length && S.expanded
         ? h("p", { class: "v2-note" }, `${unsupported.map((u) => u.name).join("、")}兆豐只提供即期匯率，不支援`)
         : null);

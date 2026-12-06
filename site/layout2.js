@@ -561,18 +561,36 @@
   // ----- 走勢圖 -----
 
   function renderChartCard() {
-    const tabs = h("div", { class: "v2-tabs", role: "tablist", "aria-label": "走勢期間" },
+    // 期間切換：W3C 的分頁按鈕（Tabs）寫法。選中的那顆 tabindex 0、其他 -1（Tab 鍵只停一次）；
+    // 左右方向鍵、Home、End 換期間並移動焦點（設計審查 U1，issue #88）
+    const pick = (key, focus) => {
+      S.range = key;
+      for (const b of tabs.children) {
+        const on = b.dataset.range === key;
+        b.setAttribute("aria-selected", String(on));
+        b.tabIndex = on ? 0 : -1;
+        if (on && focus) b.focus();
+      }
+      drawChart();
+    };
+    const onKey = (event) => {
+      const keys = RANGES.map((r) => r.key);
+      const at = keys.indexOf(S.range);
+      const next = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      pick(keys[(next + keys.length) % keys.length], true);
+    };
+    const tabs = h("div", { class: "v2-tabs", role: "tablist", "aria-label": "走勢期間", onkeydown: onKey },
       ...RANGES.map((r) => h("button", {
         type: "button",
         class: "v2-tab",
         role: "tab",
         "data-range": r.key,
         "aria-selected": String(r.key === S.range),
-        onclick: () => {
-          S.range = r.key;
-          for (const b of tabs.children) b.setAttribute("aria-selected", String(b.dataset.range === r.key));
-          drawChart();
-        },
+        "aria-controls": "v2-chart-box",
+        tabindex: r.key === S.range ? "0" : "-1",
+        onclick: () => pick(r.key, false),
       }, r.tab)));
     return h("section", { class: "v2-card v2-chart", "aria-labelledby": "v2-chart-title" },
       h("div", { class: "v2-card-head" },
@@ -586,7 +604,7 @@
         h("button", { type: "button", class: "v2-link", id: "v2-back-list", onclick: backToList }, "↩ 回到其他幣別")),
       // D01：Y 軸的單位和資料來源
       h("p", { class: "v2-chart-unit", id: "v2-chart-unit" }, ""),
-      h("div", { class: "v2-chart-box" }, h("canvas", { id: "v2-chart-canvas", role: "img", "aria-label": "走勢圖" })));
+      h("div", { class: "v2-chart-box", id: "v2-chart-box" }, h("canvas", { id: "v2-chart-canvas", role: "img", "aria-label": "走勢圖" })));
   }
 
   async function drawChart() {

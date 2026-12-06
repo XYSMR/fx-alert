@@ -542,3 +542,18 @@ test("介紹區：有登入紀錄但還沒收到 fx:session 時先不畫；收�
   assert.ok(src.includes("return !hint || S.sessionKnown;"));
   assert.ok(src.indexOf("S.sessionKnown = true;") < src.indexOf("S.me = detail && detail.loggedIn"));
 });
+
+// ---------- 設計審查 issue #88（A12，fanyuzhenfu 12/03） ----------
+
+test("U1：走勢期間是 W3C 分頁按鈕寫法：只有選中的那顆在 Tab 順序裡，方向鍵、Home、End 切換，aria-controls 指到走勢圖", () => {
+  const src = fs.readFileSync(path.join(__dirname, "..", "layout2.js"), "utf8");
+  assert.ok(src.includes('tabindex: r.key === S.range ? "0" : "-1"'));
+  assert.ok(src.includes("{ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }"));
+  assert.ok(src.includes('"aria-controls": "v2-chart-box"') && src.includes('class: "v2-chart-box", id: "v2-chart-box"'));
+  assert.ok(src.includes("(next + keys.length) % keys.length"), "頭尾循環");
+});
+
+test("U2：快速選項的可點高度至少 44px", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "v2.css"), "utf8");
+  assert.ok(css.includes(".v2-quick-btn { min-height: 44px;"));
+});

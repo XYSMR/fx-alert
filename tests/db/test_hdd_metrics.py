@@ -197,7 +197,8 @@ def test_default_start_is_actual_rollout_time_in_taiwan(db):
             db.run(
                 "update public.experiment_events set created_at = %s where user_id = %s", (at, u)
             )
-    # before（23:10）不算；early（23:30）和 late 都在實驗期間內：分母 20 人，不是 30 人或只有 late 的 10 人
+    # before（23:10）不算；early（23:30）和 late 在實驗期間內：
+    # 分母 20 人，不是 30 人，也不是只有 late 的 10 人
     assert report(db, since="")[(H1, "on")][0] == "0 / 20 = 0.0%"
 
 

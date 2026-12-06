@@ -26,7 +26,7 @@ flag 的設計見 `supabase/migrations/20261123000100_feature_flags.sql`；指�
 | 4 Demo | 2026-12-15 | `true / 100` | 現場示範 ON / OFF 切換 |
 
 **實際執行**：階段 2 提前在 **2026-12-03 23:20:00（台灣）** 開到 `true / 20`（正式專案唯讀 SQL 確認 `updated_at`），
-`allowed_roles = {admin,beta}`；這個階段的報表 `hdd.since` 要設成 `2026-12-03 23:20+08`。
+`allowed_roles = {admin,beta}`；這個階段的報表從 `2026-12-03 23:20+08` 開始算（`hdd_metrics.sql` 沒設定 `hdd.since` 時的預設值就是這個時間）。
 
 **A10 實驗是在新版面（new_layout）上進行的**：`new_layout` 在 2026-12-03 23:05:15 已經對所有人開啟（含訪客），
 比 quick_target 開始早 15 分鐘，所以實驗期間所有人看到的都是新版。
@@ -44,7 +44,7 @@ flag 的設計見 `supabase/migrations/20261123000100_feature_flags.sql`；指�
 update public.feature_flags set enabled = true, rollout = 20 where flag = 'quick_target';
 
 -- 2. 指標從這個階段開始算
-select set_config('hdd.since', '2026-12-06 00:00+08', false);  -- 台灣時間，要寫 +08
+select set_config('hdd.since', '2026-12-03 23:20+08', false);  -- 台灣時間，要寫 +08（階段 2 實際開始的時間）
 -- 接著貼上 supabase/reports/hdd_metrics.sql 全文執行
 ```
 

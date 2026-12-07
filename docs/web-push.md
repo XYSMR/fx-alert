@@ -1,6 +1,6 @@
 # 手機推播（PWA＋Web Push）設計
 
-狀態：PR 1～4 已合併（程式完成）；PR 5 文件和 rollout。開放步驟見 `docs/rollout-plan.md` 的 web_push 段落。推播本身在 PR 2～4，正式專案的開放排在 12/15 A10 Demo 之後。
+狀態：PR 1～4 已合併（程式完成）；PR 5 文件和 rollout。開放步驟見 `docs/rollout-plan.md` 的 web_push 段落。推播本身在 PR 2～4。正式專案原本排在 12/15 A10 Demo 之後開放，實際在 2026-12-08 00:54（台灣）提前開到 `true / 100`，為了 12/10 雲端報告（見 `docs/rollout-plan.md`）。
 
 ## 已決定的事
 
@@ -9,7 +9,7 @@
 | 推播和 Email | 推播是**額外的**，Email 照寄 |
 | 鎖定畫面內容 | 只顯示幣別和目前價格，例如「日圓到價：0.2040」；**不顯示目標價** |
 | 哪些提醒推播 | 到價提醒、換匯計畫提醒都推 |
-| 時程 | PR 1～3 現在做；正式專案的 `web_push` 等 12/15 Demo 之後才開 |
+| 時程 | PR 1～3 現在做；正式專案的 `web_push` 原本等 12/15 Demo 之後才開，實際 12/08 提前全開 |
 | 技術 | 標準 service worker 推播；Declarative Web Push 之後再評估 |
 | 測試裝置 | iPhone（iOS 27.2.1）、Android |
 

@@ -33,6 +33,13 @@ flag 的設計見 `supabase/migrations/20261123000100_feature_flags.sql`；指�
 **12/15 Demo 前除非緊急（kill switch），不切換版面**，避免實驗中途換畫面；
 如果真的拉了 new_layout 的 kill switch，報表要從切換時間分成兩段看，並在這裡記錄時間。
 
+**實驗期間的另一個變化（web_push）**：為了 2026-12-10 雲端運算期末報告，`web_push` 在
+**2026-12-08 00:54:27（台灣）** 提前開到 `true / 100`（正式專案 SQL Editor 執行，結果列的 `updated_at` 確認）。
+這和原本「12/06～12/15 不改 web_push」的計畫不同，是經過討論後的決定：
+推播沒有 A10 的實驗事件，但一般使用者從這個時間起看得到推播設定，
+所以 HDD 報表要從 `2026-12-08 00:54+08` 分成前後兩段看，比較 ON／OFF 組時兩段分開解讀。
+quick_target 維持 `true / 20` 不動。
+
 從 20% 調到 50%，原本在 ON 組的人不會被換掉（分桶固定，`tests/test_flags.py` 有測試）。
 
 ### 每個階段要做的事
@@ -107,7 +114,17 @@ update public.feature_flags set enabled = false where flag = 'quick_target';
 設計見 `docs/web-push.md`。和 A10 實驗分開：`web_push` 沒有實驗事件，HDD 報表只算一般使用者，
 所以只開給 admin、beta 時不會影響 A10 的指標。
 
-## 現況（2026-11-28）
+## 現況（2026-12-08）
+
+| 項目 | 狀態 |
+|---|---|
+| 正式專案 `web_push` | `true / 100`，`allowed_roles = {admin,beta}`；2026-12-08 00:54:27（台灣）開啟 |
+| staging `web_push` | `true / 100`；2026-12-08 00:50:05（台灣）先開 |
+| 原因 | 12/10 雲端運算期末報告要展示推播 |
+| 還沒做 | **Email 關閉的人只收推播**：退訂 Email 的人目前收不到推播，12/16 起補 |
+| 關閉方式 | 見下方 Kill switch；調回 `rollout = 0` 只剩 admin、beta，已經訂閱的資料不刪 |
+
+## 現況（2026-11-28，保留紀錄）
 
 | 項目 | 狀態 |
 |---|---|
@@ -122,7 +139,8 @@ update public.feature_flags set enabled = false where flag = 'quick_target';
 |---|---|---|---|
 | 0 staging | 現在 | admin、beta（`supabase/staging/feature_flags.sql`） | 下方手動測試的電腦項目全部通過 |
 | 0.5 正式專案只開給 admin | **PM 決定**（可以在 Demo 前） | `true / 0`，只有 admin、beta 看得到 | iPhone、Android 實機測試全部通過 |
-| — Demo 期間不動 | 12/06～12/15 | 維持上一階段 | quick_target 的 rollout 期間不改 web_push，避免同時有兩個變化 |
+| — Demo 期間不動（已改，見下一列） | 12/06～12/15 | 維持上一階段 | quick_target 的 rollout 期間不改 web_push，避免同時有兩個變化 |
+| 實際：提前全開 | 2026-12-08 00:54 | `true / 100` | 為了 12/10 雲端報告；A10 報表從這個時間分兩段看 |
 | 1 補完 Email 關閉只推播 | 12/16 起 | 維持 | 該 PR 合併、staging 驗證：退訂 Email 後推播照送 |
 | 2 小規模 | 補完後（約 12/18） | `true / 20` | 至少 2 天；健康報表沒有 FAIL、沒有 kill switch 條件 |
 | 3 擴大 | 約 12/22 | `true / 50` | 同上 |

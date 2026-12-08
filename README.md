@@ -732,7 +732,7 @@ supabase/reports/web_push_health.sql 推播健康報表（rollout 期間每天�
 
 ## 資料來源
 
-[兆豐銀行牌告匯率](https://www.megabank.com.tw/personal-banking/foreign-exchange/exchange-rate/exchange-rate)。
+[兆豐銀行牌告匯率](https://www.megabank.com.tw/personal/savings/foreign-service/forex)。
 原本規劃使用臺灣銀行，但其牌告匯率網站有機器人驗證，程式無法合規取得，因此改用兆豐銀行
 （四家候選銀行中唯一提供韓元現鈔報價者）。網站上的匯率僅供參考，實際以銀行公告為準。
 

@@ -30,9 +30,7 @@ from fx_alert.rules import Rule
 from fx_alert.unsubscribe import UnsubscribeLinks
 
 BANK_LABEL = "兆豐銀行 現金賣出"
-RATE_PAGE = (
-    "https://www.megabank.com.tw/personal-banking/foreign-exchange/exchange-rate/exchange-rate"
-)
+RATE_PAGE = "https://www.megabank.com.tw/personal/savings/foreign-service/forex"
 TIMEOUT_SECONDS = 20
 
 

@@ -234,3 +234,11 @@ def test_smtp_error_message_is_redacted(cfg):
     with pytest.raises(NotifyError) as exc_info:
         SmtpNotifier(cfg, smtp_factory=Refusing).send(build_test_message(cfg))
     assert "@" not in str(exc_info.value)
+
+
+def test_rate_page_points_to_current_megabank_forex_page():
+    """兆豐舊的匯率頁網址（personal-banking/...）已經 404，信裡要連到現在的匯率查詢頁。"""
+    from fx_alert.notifier import RATE_PAGE
+
+    assert RATE_PAGE == "https://www.megabank.com.tw/personal/savings/foreign-service/forex"
+    assert "personal-banking" not in RATE_PAGE

@@ -830,22 +830,30 @@
 
   // ----- 頁尾 -----
 
+  const ANDROID_HELP = "Android 手機或電腦：在瀏覽器選單（Chrome 是右上角的「⋮」）裡選「加到主畫面」或「安裝應用程式」。";
+
+  /** 「加到手機主畫面」的說明：iPhone 只列 iPhone、Android 只列 Android、電腦兩種都列 */
+  function installHelpContent() {
+    const pwa = window.FxPwa;
+    const sections = pwa && pwa.installSections ? pwa.installSections() : ["other", "ios"];
+    const steps = pwa && pwa.iosSteps ? pwa.iosSteps() : [];
+    const iosBlock = [
+      h("p", {}, "iPhone／iPad 加到主畫面："),
+      steps.length
+        ? h("ol", { class: "v2-install-steps" }, ...steps.map((t) => h("li", {}, t)))
+        : h("p", {}, "用 Safari 點「分享」（或先點「⋯」）→「加入主畫面」→「加入」。")];
+    return sections.flatMap((k) => (k === "ios" ? iosBlock : [h("p", {}, ANDROID_HELP)]));
+  }
+
   function renderFooter() {
-    const isIos = Boolean(window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === "ios");
-    const steps = isIos && window.FxPwa.iosSteps ? window.FxPwa.iosSteps() : [];
-    const help = isIos
-      ? h("div", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true },
-        h("p", {}, "iPhone／iPad 加到主畫面："),
-        steps.length
-          ? h("ol", { class: "v2-install-steps" }, ...steps.map((t) => h("li", {}, t)))
-          : h("p", {}, "用 Safari 點「分享」（或先點「⋯」）→「加入主畫面」→「加入」。"))
-      : h("p", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true },
-        "Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。");
+    // 說明在按下按鈕時才產生：pwa.js 最後才載入，頁尾第一次畫出來時 window.FxPwa 可能還不存在
+    const help = h("div", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true });
     const installed = window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === null;
     return h("footer", { class: "v2-footer", id: "v2-footer" },
       h("div", { class: "v2-footer-links" },
         installed ? null : h("button", { type: "button", class: "v2-link", "aria-controls": "v2-install-help",
           onclick: (e) => {
+            if (help.hidden) help.replaceChildren(...installHelpContent());
             help.hidden = !help.hidden;
             e.currentTarget.setAttribute("aria-expanded", String(!help.hidden));
           } }, "加到手機主畫面"),

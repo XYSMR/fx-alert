@@ -99,14 +99,31 @@
     });
   }
 
+  /** Android 手機、平板 */
+  function isAndroid(userAgent) {
+    return /Android/i.test(String(userAgent || ""));
+  }
+
+  /**
+   * 這台裝置要顯示哪幾段說明（依序）：
+   *   iPhone／iPad → 只列 iPhone；Android → 只列 Android；電腦 → 兩段都列（很多人在電腦上看到，想裝到手機上）
+   *   已經從主畫面打開（kind 是 null）→ 不列
+   */
+  function installSections(kind, userAgent) {
+    if (kind === "ios") return ["ios"];
+    if (kind === "other") return isAndroid(userAgent) ? ["other"] : ["other", "ios"];
+    return [];
+  }
+
   /** 依裝置顯示頁尾的「加入主畫面」說明 */
   function showInstallHelp(win) {
     const box = win.document.getElementById("install-help");
     if (!box) return;
     const kind = installHint(win);
     if (!kind) return;
+    const show = installSections(kind, win.navigator && win.navigator.userAgent);
     for (const el of box.querySelectorAll("[data-install]")) {
-      el.hidden = el.getAttribute("data-install") !== kind;
+      el.hidden = !show.includes(el.getAttribute("data-install"));
     }
     box.hidden = false;
   }
@@ -118,6 +135,8 @@
     isIos,
     isStandalone,
     installHint,
+    isAndroid,
+    installSections,
     shouldCheckUpdate,
     register,
     activeVersion,
@@ -130,6 +149,7 @@
       activeVersion: () => activeVersion(navigator),
       installHint: () => installHint(window),
       iosSteps: () => IOS_STEPS.slice(),
+      installSections: () => installSections(installHint(window), navigator.userAgent),
       isIos: () => isIos(navigator.userAgent, navigator.maxTouchPoints),
     };
     showInstallHelp(window);

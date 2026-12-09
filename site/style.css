@@ -306,3 +306,5 @@ button.link { font: inherit; background: none; border: 0; padding: 0; color: var
 .push-relation thead th { background: var(--bg); }
 .push-relation tbody th { white-space: nowrap; }
 .push-relation caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.install-steps { margin: 6px 0 0; padding-left: 1.4em; line-height: 1.6; }
+.install-steps li + li { margin-top: 4px; }

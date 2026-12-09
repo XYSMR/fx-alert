@@ -155,7 +155,15 @@
     <!-- pwa.js 依裝置顯示其中一段；已經從主畫面打開時整段不顯示 -->
     <details class="install-help" id="install-help" hidden>
       <summary>加到手機主畫面</summary>
-      <p data-install="ios" hidden>iPhone／iPad：用 Safari 打開這個網頁，點下方的「分享」按鈕，選「加入主畫面」。之後從主畫面的 FX Alert 圖示打開，就會像 App 一樣全螢幕顯示。</p>
+      <div data-install="ios" hidden>
+        <p>iPhone／iPad 加到主畫面：</p>
+        <ol class="install-steps">
+          <li>用 Safari 打開這個網頁。如果是在 LINE、Instagram 等 App 裡打開，先點右上角的選單，選「用 Safari 開啟」。</li>
+          <li>點「分享」按鈕（方框加向上箭頭）。找不到的話，先點網址列旁的「⋯」，裡面就有「分享」。</li>
+          <li>往下滑，點「加入主畫面」，再點右上角的「加入」。</li>
+          <li>之後從主畫面的 FX Alert 圖示打開，就會像 App 一樣全螢幕顯示，也能開啟推播。</li>
+        </ol>
+      </div>
       <p data-install="other" hidden>Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。</p>
     </details>
     <p>資料產生於 <span id="generated-at">—</span><span id="preview-note"></span>・<a id="repo-link" href="https://github.com/XYSMR/fx-alert">原始碼</a><span id="privacy-note" hidden>・<a href="privacy.html">隱私說明</a></span></p>

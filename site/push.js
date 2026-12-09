@@ -348,9 +348,13 @@
   function statusBlock(status, onEnable) {
     if (!vapidKey()) return h("p", { class: "hint" }, "推播還在設定中，暫時不能開啟。");
     if (status === "ios-install") {
-      return h("p", { class: "hint" },
-        "iPhone／iPad 要先把網站加到主畫面：用 Safari 點「分享」→「加入主畫面」，" +
-        "再從主畫面的 FX Alert 圖示打開，就可以在這裡開啟推播。");
+      const pwa = typeof window !== "undefined" ? window.FxPwa : null;
+      const steps = pwa && pwa.iosSteps ? pwa.iosSteps() : [];
+      return h("div", { class: "hint" },
+        h("p", {}, "iPhone／iPad 要先把網站加到主畫面，再從主畫面的 FX Alert 圖示打開，才能在這裡開啟推播："),
+        steps.length
+          ? h("ol", { class: "install-steps" }, ...steps.map((t) => h("li", {}, t)))
+          : h("p", {}, "用 Safari 點「分享」（或先點「⋯」）→「加入主畫面」→「加入」。"));
     }
     if (status === "unsupported") {
       return h("p", { class: "hint" }, "這個瀏覽器不支援推播。請改用 Safari（iPhone 要先加到主畫面）、Chrome、Edge 或 Firefox。");

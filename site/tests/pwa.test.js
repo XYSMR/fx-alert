@@ -347,3 +347,22 @@ test("標誌：logo.svg 是網址列圖示（PNG 備用）、頁首有標誌；�
   assert.ok(read("index.html").includes('<img class="v2-brand-logo" src="icons/logo.svg" alt="" width="32" height="32">'));
   assert.ok(read("layout2.js").includes('class: "v2-brand-logo", src: "icons/logo.svg", alt: "", width: "32", height: "32"'));
 });
+
+test("IOS_STEPS：iPhone 加到主畫面的步驟要講清楚用 Safari、分享（含 ⋯）、加入主畫面", () => {
+  const steps = pwa.IOS_STEPS;
+  assert.ok(steps.length >= 3);
+  const all = steps.join("\n");
+  assert.match(all, /Safari/);
+  assert.match(all, /LINE/); // App 內瀏覽器要先改用 Safari 開
+  assert.match(all, /「分享」/);
+  assert.match(all, /「⋯」/); // iOS 26 的分享在 ⋯ 裡
+  assert.match(all, /「加入主畫面」/);
+  assert.ok(Object.isFrozen(steps));
+});
+
+test("index.html：iPhone 的靜態說明和 IOS_STEPS 一字不差", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  for (const step of pwa.IOS_STEPS) assert.ok(html.includes(`<li>${step}</li>`), step);
+});

@@ -545,3 +545,6 @@ html[data-layout="v2"] body { max-width: none; padding: 0; }
   /* 手機的「設定提醒」在第二行：上方不往上吃（不蓋到幣別那一列的點擊範圍） */
   .v2-row-action .v2-link { margin: 0 -8px -12px 0; }
 }
+.v2-install-help p { margin: 0; }
+.v2-install-steps { margin: 6px 0 0; padding-left: 1.4em; line-height: 1.6; }
+.v2-install-steps li + li { margin-top: 4px; }

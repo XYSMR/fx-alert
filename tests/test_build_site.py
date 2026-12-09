@@ -229,6 +229,14 @@ def test_cli_build_site(cfg, tmp_path, monkeypatch, capsys):
         encoding="utf-8",
     )
     out = tmp_path / "site" / "data.json"
+
+    # CLI 用的是真實的現在時間；固定成 NOW，種子資料才不會隨日期過了 30 天就被排除
+    class _FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return NOW.astimezone(tz) if tz else NOW
+
+    monkeypatch.setattr(main_mod, "datetime", _FrozenDatetime)
     assert main_mod.main(["build-site", "--config", str(conf), "--out", str(out)]) == 0
     assert "JPY 0.2049" in capsys.readouterr().out
     assert json.loads(out.read_text(encoding="utf-8"))["currencies"][1]["code"] == "KRW"

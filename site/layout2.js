@@ -831,10 +831,16 @@
   // ----- 頁尾 -----
 
   function renderFooter() {
-    const help = h("p", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true },
-      window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === "ios"
-        ? "iPhone／iPad：用 Safari 點「分享」→「加入主畫面」，之後從主畫面的 FX Alert 圖示打開。"
-        : "Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。");
+    const isIos = Boolean(window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === "ios");
+    const steps = isIos && window.FxPwa.iosSteps ? window.FxPwa.iosSteps() : [];
+    const help = isIos
+      ? h("div", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true },
+        h("p", {}, "iPhone／iPad 加到主畫面："),
+        steps.length
+          ? h("ol", { class: "v2-install-steps" }, ...steps.map((t) => h("li", {}, t)))
+          : h("p", {}, "用 Safari 點「分享」（或先點「⋯」）→「加入主畫面」→「加入」。"))
+      : h("p", { class: "v2-note v2-install-help", id: "v2-install-help", hidden: true },
+        "Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。");
     const installed = window.FxPwa && window.FxPwa.installHint && window.FxPwa.installHint() === null;
     return h("footer", { class: "v2-footer", id: "v2-footer" },
       h("div", { class: "v2-footer-links" },

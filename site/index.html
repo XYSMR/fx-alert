@@ -152,9 +152,10 @@
   </main>
 
   <footer class="page-footer">
-    <!-- pwa.js 依裝置顯示其中一段；已經從主畫面打開時整段不顯示 -->
+    <!-- pwa.js 依裝置顯示：iPhone 只列 iPhone；電腦、Android 兩段都列；已經從主畫面打開時整段不顯示 -->
     <details class="install-help" id="install-help" hidden>
       <summary>加到手機主畫面</summary>
+      <p data-install="other" hidden>Android 手機或電腦：在瀏覽器選單（Chrome 是右上角的「⋮」）裡選「加到主畫面」或「安裝應用程式」。</p>
       <div data-install="ios" hidden>
         <p>iPhone／iPad 加到主畫面：</p>
         <ol class="install-steps">
@@ -164,8 +165,7 @@
           <li>之後從主畫面的 FX Alert 圖示打開，就會像 App 一樣全螢幕顯示，也能開啟推播。</li>
         </ol>
       </div>
-      <p data-install="other" hidden>Android 或電腦：在瀏覽器選單裡選「安裝應用程式」或「加到主畫面」。</p>
-    </details>
+          </details>
     <p>資料產生於 <span id="generated-at">—</span><span id="preview-note"></span>・<a id="repo-link" href="https://github.com/XYSMR/fx-alert">原始碼</a><span id="privacy-note" hidden>・<a href="privacy.html">隱私說明</a></span></p>
   </footer>
 

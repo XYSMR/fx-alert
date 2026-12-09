@@ -127,6 +127,7 @@ const UA = {
   iphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
   ipadOs: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15",
   android: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36",
+  desktop: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
 };
 
 test("isIos：iPhone、iPadOS（假裝成 Mac 但有觸控）算 iOS；Mac 和 Android 不算", () => {
@@ -245,11 +246,11 @@ test("index.html：加入主畫面的說明預設隱藏，兩種裝置各一段"
   const html = read("index.html");
   assert.match(html, /<details class="install-help" id="install-help" hidden>/);
   const kinds = [...html.matchAll(/data-install="(\w+)" hidden/g)].map((m) => m[1]);
-  assert.deepEqual(kinds, ["ios", "other"]);
+  assert.deepEqual(kinds, ["other", "ios"]);
   assert.match(html, /「加入主畫面」/);
 });
 
-test("showInstallHelp：只顯示符合裝置的那一段；從主畫面打開時整段保持隱藏", () => {
+test("showInstallHelp：iPhone 只列 iPhone、Android 只列 Android、電腦兩段都列；從主畫面打開時整段保持隱藏", () => {
   function fakeDoc() {
     const paras = ["ios", "other"].map((k) => ({ hidden: true, getAttribute: () => k }));
     const box = { hidden: true, querySelectorAll: () => paras };
@@ -258,7 +259,15 @@ test("showInstallHelp：只顯示符合裝置的那一段；從主畫面打開�
   const a = fakeDoc();
   pwa.showInstallHelp({ ...fakeWin({ ua: UA.android }), document: a.document });
   assert.equal(a.box.hidden, false);
-  assert.deepEqual(a.paras.map((p) => p.hidden), [true, false]);
+  assert.deepEqual(a.paras.map((p) => p.hidden), [true, false]); // Android：只列 Android
+
+  const d = fakeDoc();
+  pwa.showInstallHelp({ ...fakeWin({ ua: UA.desktop }), document: d.document });
+  assert.deepEqual(d.paras.map((p) => p.hidden), [false, false]); // 電腦：兩段都列
+
+  const c = fakeDoc();
+  pwa.showInstallHelp({ ...fakeWin(), document: c.document });
+  assert.deepEqual(c.paras.map((p) => p.hidden), [false, true]); // iPhone：只列 iPhone
 
   const b = fakeDoc();
   pwa.showInstallHelp({ ...fakeWin({ standaloneMedia: true }), document: b.document });
@@ -365,4 +374,11 @@ test("index.html：iPhone 的靜態說明和 IOS_STEPS 一字不差", () => {
   const path = require("node:path");
   const html = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   for (const step of pwa.IOS_STEPS) assert.ok(html.includes(`<li>${step}</li>`), step);
+});
+
+test("installSections：iPhone 只列 iPhone、Android 只列 Android、電腦兩段都列、已安裝不列", () => {
+  assert.deepEqual(pwa.installSections("ios", UA.iphone), ["ios"]);
+  assert.deepEqual(pwa.installSections("other", UA.android), ["other"]);
+  assert.deepEqual(pwa.installSections("other", UA.desktop), ["other", "ios"]);
+  assert.deepEqual(pwa.installSections(null, UA.android), []);
 });

@@ -33,25 +33,53 @@ PM（@Chien0509），issue #83。依 A13 規定準備兩個版本：**5 分鐘**
 |---|---|---|---|---|---|---|
 | 0 | 1–2 | 開場：問題和使用者 | 1:00 | 賴維謙 | 出國換現鈔不知道何時換；兆豐 18 種外幣現金賣出價，全部跑在免費方案 | 投影片 |
 | 1 | 3–5 | 訪客版（現場） | 1:30 | 范余振富 | 不登入打開網站：常用幣別卡、走勢 7 天／30 天／1 年、換匯試算；`?layout=v1` 切到舊版再切回；手機版和「加到主畫面」 | 第 4、5 頁截圖 |
-| 2 | 6 | 登入＋到價提醒（現場） | 1:30 | 林琦道 | admin 帳號登入 → 日圓新增提醒，用 Quick Target 選一個建議值 → 確認儲存 →「距離目標 x%」 | 第 6 頁 |
+| 2 | 6 | 登入＋到價提醒（現場） | 1:30 | 林琦道 | admin 帳號登入 → 日圓新增提醒，點一個快速選項（−0.5%／−1%／−2%）→ 確認儲存 →「距離目標 x%」 | 第 6 頁 |
 | 3 | 6 | 出國換匯計畫（現場） | 0:45 | 林琦道 | 新增旅程（出發日、金額）→ 列出哪幾天會寄信 → 記錄已換多少；**結束後刪除測試旅程** | 第 6 頁 |
 | 4 | 7–8 | DevOps 流程 | 1:15 | 陳鴻展 | 第 7 頁講流程和部署；第 8 頁用 PR #58 說明 review 抓到的問題；有人問再開 PR #58 | 投影片 |
 | 5 | 9 | 資安 | 1:00 | 林琦道 | 6 項控制，再講 secrets 的風險和處理方式 | 投影片 |
-| 6 | 10 | Feature flag 與實驗（現場） | 2:00 | 陳鴻展 | 跑 `hdd_metrics.sql`，念 H1、H2 和 guardrail；**沒有 guardrail FAIL 才把 quick_target 開到 100%**；示範一行 SQL 的 kill switch | 事先跑好的報表截圖 |
+| 6 | 10 | Feature flag 與實驗（現場） | 2:00 | 陳鴻展 | 在同一個查詢分頁先執行 `set_config` 設好報表起點（見下方），再跑 `hdd_metrics.sql`，念 H1、H2 和 guardrail；**沒有 guardrail FAIL 才把 quick_target 開到 100%**；kill switch **只展示那一行 SQL，不在正式環境執行** | 事先跑好的報表截圖 |
 | 7 | 11 | 回饋帶來的改變 | 0:30 | 范余振富 | 挑一個例子：可用性審查 #88 → PR #102 | 投影片 |
 | 8 | 12–14 | 收尾、分工、心得 | 0:30 | 賴維謙 | 這週停止加新功能、四個角色、四點心得、Demo 後的計畫 | 投影片 |
 | — | 15 | 問答 | 5:00 | 全員 | — | — |
 
 合計講 10:00。超時先砍第 7 段，再把第 3 段併進第 2 段一句話。
 
+### 第 6 段的 SQL（事先貼好在正式專案的查詢分頁）
+
+報表起點要在**同一個查詢分頁、同一次執行**裡先設定；換分頁或重新連線後設定就不見了，忘了設或沿用別的起點，數字會算錯。`web_push` 在 12/08 00:54 開到 100%，報表分兩段看：
+
+```sql
+-- 第一段：quick_target 開到 20% 起算
+select set_config('hdd.since', '2026-12-03 23:20+08', false);
+-- 接著貼上 supabase/reports/hdd_metrics.sql 全文，一起執行
+
+-- 第二段：推播全開之後
+select set_config('hdd.since', '2026-12-08 00:54+08', false);
+-- 再貼一次 hdd_metrics.sql 全文，一起執行
+```
+
+沒有 guardrail FAIL 才執行（SQL 先給林琦道確認）：
+
+```sql
+update public.feature_flags set enabled = true, rollout = 100 where flag = 'quick_target';
+```
+
+Kill switch：**只在投影片或 SQL Editor 上展示這一行，不在正式環境按執行**。正式環境一執行，所有使用者的快速選項會馬上消失。要現場示範就在 staging 專案做，而且下一行立刻改回來：
+
+```sql
+update public.feature_flags set enabled = false where flag = 'quick_target';  -- kill switch
+update public.feature_flags set enabled = true  where flag = 'quick_target';  -- 示範完立刻恢復
+```
+
 ## Demo 前的準備（12/15 上台前）
 
 - [ ] 電腦：Chrome 兩個設定檔：「訪客」（沒登入）、「admin」（已登入）
 - [ ] 分頁事先開好：正式網站、Supabase SQL Editor（**確認專案是 fx-alert（PRODUCTION）**）、PR #58、Project board
-- [ ] admin 頁首會顯示 Email：投影時把瀏覽器縮放，或事先和林琦道確認可以顯示
+- [ ] admin 頁首會顯示 Email：林琦道已確認可以顯示（PR #86 review）
 - [ ] 測試資料：示範用的提醒、旅程在 Demo 後刪除；前後各跑一次唯讀 SQL 確認資料一樣
 - [ ] quick_target：上台前是 `true / 20`。開到 100% 的 SQL 先給林琦道確認；由陳鴻展操作，只在報表沒有 guardrail FAIL 時執行
-- [ ] 報表：12/14 晚上先跑一次 `hdd_metrics.sql` 並截圖，當第 6 段的退路
+- [ ] 報表：12/14 晚上照第 6 段的 SQL（含 `set_config`）先跑一次並截圖，當退路
+- [ ] 正式專案的查詢分頁事先貼好 `set_config`＋報表全文；kill switch 示範用的分頁開在 **staging** 專案
 - [ ] 退路截圖放在同一個資料夾，檔名照段落編號（`2-alert.png`…）
 - [ ] 網路：手機熱點備用
 

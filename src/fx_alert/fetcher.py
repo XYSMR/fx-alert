@@ -19,6 +19,19 @@ class FetchError(RuntimeError):
     """下載失敗（網路錯誤、HTTP 非 200、回應是空的或是 HTML）。"""
 
 
+class BankMaintenance(FetchError):
+    """兆豐銀行官網在維護（回傳「暫停服務公告」頁）。不是我們的錯，check 記成「維護中，略過」。"""
+
+
+#: 兆豐維護時回傳的公告頁（HTTP 403，標題「暫停服務公告」，內文「系統維護通知」）會有的字
+MAINTENANCE_MARKERS = ("暫停服務公告", "系統維護")
+
+
+def is_maintenance_page(text: str) -> bool:
+    """回應內容是不是兆豐的維護公告頁（只看關鍵字，不解析 HTML）。"""
+    return any(marker in text for marker in MAINTENANCE_MARKERS)
+
+
 def fetch_rates_json(*, session: requests.Session | None = None) -> str:
     """下載一次匯率 JSON，回傳原始文字。只發一個 request，失敗就拋 FetchError，不重試。"""
     http = session or requests.Session()
@@ -29,16 +42,22 @@ def fetch_rates_json(*, session: requests.Session | None = None) -> str:
             headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
             timeout=TIMEOUT_SECONDS,
         )
-        resp.raise_for_status()
     except requests.RequestException as exc:
         raise FetchError(f"下載兆豐匯率失敗：{exc}") from exc
 
     text = resp.content.decode("utf-8-sig", errors="replace")
+    if (resp.status_code >= 400 or text.lstrip().startswith("<")) and is_maintenance_page(text):
+        # 例：2026-12-20（週日）00:00–06:00，API 回 403 和「暫停服務公告」頁
+        raise BankMaintenance("兆豐銀行官網系統維護中（回傳暫停服務公告）")
+    try:
+        resp.raise_for_status()
+    except requests.RequestException as exc:
+        raise FetchError(f"下載兆豐匯率失敗：{exc}") from exc
     if not text.strip():
         raise FetchError("兆豐匯率 API 回應是空的")
     if text.lstrip().startswith("<"):
-        # 可能是維護頁或機器人驗證頁
-        raise FetchError("兆豐回傳的是 HTML 網頁而不是 JSON（可能在維護或被擋）")
+        # 不是維護公告的 HTML（例如機器人驗證頁）：照樣算錯誤
+        raise FetchError("兆豐回傳的是 HTML 網頁而不是 JSON（可能被擋）")
     return text
 
 

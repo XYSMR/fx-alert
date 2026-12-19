@@ -224,10 +224,21 @@ def read_alerts(data_dir: Path) -> list[Alert]:
 # ---------- 最後一次檢查 ----------
 
 
-def write_last_check(data_dir: Path, at: datetime, ok: bool, errors: int) -> None:
-    """記錄這次檢查的結果。只記錯誤「數量」，不記訊息（訊息可能含 email 等資訊）。"""
+def write_last_check(
+    data_dir: Path,
+    at: datetime,
+    ok: bool,
+    errors: int,
+    maintenance_since: datetime | None = None,
+) -> None:
+    """記錄這次檢查的結果。只記錯誤「數量」，不記訊息（訊息可能含 email 等資訊）。
+
+    maintenance_since：兆豐銀行官網維護中時，維護的開始時間（網頁狀態列用）。
+    """
     data_dir.mkdir(parents=True, exist_ok=True)
     payload = {"at": _iso(at), "ok": ok, "errors": errors}
+    if maintenance_since is not None:
+        payload["maintenance_since"] = _iso(maintenance_since)
     text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
     with open(data_dir / LAST_CHECK_FILE, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)

@@ -62,4 +62,19 @@ def test_columns_are_public_safe(db):
         ("ok", "boolean"),
         ("errors", "integer"),
         ("updated_at", "timestamp with time zone"),
+        ("maintenance_since", "timestamp with time zone"),  # 20261219165216：兆豐維護開始時間
     ]
+
+
+def test_maintenance_since_is_public_and_only_service_can_write(db, alice):
+    """兆豐維護開始時間：任何人可讀（網頁狀態列用），只有 secret key 可寫、可清掉。"""
+    db.as_service()
+    db.run(UPSERT, ("2026-12-20T00:05:00+08:00", True, 0))
+    db.run("update public.check_status set maintenance_since = '2026-12-20T00:05:00+08:00'")
+    db.as_anon()
+    assert db.one("select maintenance_since is not null from public.check_status") is True
+    db.as_user(alice)
+    db.fails("update public.check_status set maintenance_since = null", sqlstate=NO_PRIVILEGE)
+    db.as_service()
+    db.run("update public.check_status set maintenance_since = null")
+    assert db.one("select maintenance_since from public.check_status") is None

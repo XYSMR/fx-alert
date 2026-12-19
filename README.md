@@ -505,6 +505,21 @@ GitHub Actions 的 `schedule` 是「盡力而為」：官方文件寫明負載�
 2. 複製 **ping URL**，放到 GitHub Secret `HEALTHCHECK_PING_URL`。⚠ 不要寫進 repo、issue 或截圖。
 3. 手動跑一次 `check-rates`，check 應該變成綠色 **up**。沒設定這個 Secret 時只會略過 ping，不會讓排程失敗。
 
+### 兆豐銀行官網維護時
+
+兆豐偶爾會在週末凌晨維護（例如 2026-12-20 週日 00:00–06:00），API 這時回 HTTP 403 和一頁「暫停服務公告」。
+`check-rates` 認得這頁（`fetcher.py` 的 `BankMaintenance`）後：
+
+| 項目 | 行為 |
+|---|---|
+| 這次檢查 | 記成「銀行維護中，略過」：不寄信、不更新走勢，**不算失敗**（Actions 是綠的，有一行 notice） |
+| healthchecks | 照常 ping 成功，不會寄 DOWN 信 |
+| `check_status.maintenance_since` | 第一次遇到維護時記下開始時間，之後沿用；恢復正常的第一次檢查清成 null |
+| 網頁狀態列 | 顯示「兆豐銀行系統維護中（MM/DD HH:MM 起），匯率暫停更新，銀行恢復後自動繼續」 |
+| 維護超過 12 小時 | 當成錯誤（Actions 變紅、ping `/fail`），避免真的壞掉卻被當成維護 |
+
+不是維護公告的 403 或 HTML（例如被擋、機器人驗證頁）照樣算失敗。
+
 ### 收到 DOWN 通知時，照順序檢查
 
 1. **pg_cron 有沒有觸發**：在正式專案的 SQL Editor 執行

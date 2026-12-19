@@ -44,12 +44,12 @@ import os
 import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fx_alert.config import TAIPEI, AppConfig, ConfigFileError, load_config
 from fx_alert.currencies import CODES, SPOT_ONLY
-from fx_alert.fetcher import FetchError, fetch_rates_json
+from fx_alert.fetcher import BankMaintenance, FetchError, fetch_rates_json
 from fx_alert.history import append_quotes, convert_monthly_history, write_last_check
 from fx_alert.notifier import (
     ConfigError,
@@ -96,6 +96,8 @@ class CheckResult:
     outside_window: list[str] = field(default_factory=list)  # 已到價但不在通知時段，時段開始再判斷
     trip_notified: list[str] = field(default_factory=list)  # 換匯計畫：寄出的提醒（label: kind）
     errors: list[str] = field(default_factory=list)
+    # 兆豐銀行官網維護中（回傳暫停服務公告）：這次略過，不算錯誤；值是維護的開始時間
+    maintenance_since: datetime | None = None
 
     @property
     def exit_code(self) -> int:
@@ -148,18 +150,49 @@ def run_check(
             pusher,
         )
     finally:
+        if result.maintenance_since is not None:
+            _note_maintenance(store, local_now, result, log)
         # 不論成功失敗都記錄這次檢查，頁面才看得出系統還活著
         ok, errors = not result.errors, len(result.errors)
-        write_last_check(cfg.data_dir, local_now, ok=ok, errors=errors)
+        since = result.maintenance_since
+        write_last_check(cfg.data_dir, local_now, ok=ok, errors=errors, maintenance_since=since)
         record = getattr(store, "record_check", None)
         if record is not None:
             try:
-                record(local_now, ok, errors)
+                if since is None:
+                    record(local_now, ok, errors)
+                else:
+                    record(local_now, ok, errors, maintenance_since=since)
             except StoreError as exc:
                 # 寫不進去（例如 check_status 的 migration 還沒套用）不算錯誤：
                 # gate 會照常檢查、網頁會退回用 data.json 的時間，只是提醒一下
                 log(f"注意：檢查狀態沒有寫到 Supabase（{exc}）")
     return result
+
+
+#: 兆豐維護超過這麼久才算錯誤（平常是週末凌晨幾個小時）。超過就讓 Actions 變紅、通知 healthchecks
+MAX_MAINTENANCE = timedelta(hours=12)
+
+
+def _note_maintenance(store, local_now: datetime, result: CheckResult, log) -> None:
+    """兆豐維護中：沿用上一次記下的開始時間；維護太久就當成錯誤，避免真的壞掉卻沒人發現。"""
+    reader = getattr(store, "maintenance_since", None)
+    previous = None
+    if reader is not None:
+        try:
+            previous = reader()
+        except StoreError as exc:
+            log(f"注意：讀不到上一次的維護狀態，從這次開始算（{exc}）")
+    if previous is not None and previous <= local_now:
+        result.maintenance_since = previous.astimezone(TAIPEI)
+    since = result.maintenance_since
+    hours = (local_now - since).total_seconds() / 3600
+    log(f"兆豐銀行維護中：從 {since:%m/%d %H:%M} 起，已經 {hours:.1f} 小時")
+    if local_now - since > MAX_MAINTENANCE:
+        limit = int(MAX_MAINTENANCE.total_seconds() // 3600)
+        result.errors.append(
+            f"兆豐銀行官網維護已超過 {limit} 小時（{since:%m/%d %H:%M} 起），請確認官網是否恢復"
+        )
 
 
 def _convert_history(cfg: AppConfig, log: Callable[[str], None]) -> None:
@@ -196,6 +229,11 @@ def _check_rates(
 
     try:
         board = parse_rates((fetch or fetch_rates_json)())
+    except BankMaintenance as exc:
+        # 銀行的維護不是我們的錯：這次略過（不寄信、不更新走勢），不算錯誤；網頁會顯示「維護中」
+        log(f"略過：{exc}。這次不寄信、不更新走勢，等兆豐恢復後自動繼續")
+        result.maintenance_since = local_now
+        return
     except (FetchError, ParseError) as exc:
         result.errors.append(str(exc))
         return
@@ -472,6 +510,9 @@ def _cmd_check(args) -> int:
     )
     for err in result.errors:
         print(f"錯誤：{redact_emails(err)}", file=sys.stderr)
+    if result.maintenance_since is not None and not result.errors:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print("::notice::兆豐銀行官網系統維護中，這次略過（不算失敗），恢復後自動繼續")
     if result.deferred and os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::warning::今天已達寄信上限，延後 {len(result.deferred)} 封通知到下次排程")
     _write_github_output(result)

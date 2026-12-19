@@ -104,8 +104,13 @@ class RuleStore(Protocol):
 
     def count_sent_since(self, since: datetime) -> int: ...
 
-    def record_check(self, at: datetime, ok: bool, errors: int) -> None:
-        """記錄這次檢查的結果（多人版寫到 Supabase 的 check_status；單人版不做事）。"""
+    def record_check(
+        self, at: datetime, ok: bool, errors: int, maintenance_since: datetime | None = None
+    ) -> None:
+        """記錄這次檢查的結果（多人版寫到 Supabase 的 check_status；單人版不做事）。
+
+        maintenance_since：兆豐銀行官網維護的開始時間；None 代表沒有維護（多人版會清掉）。
+        """
         ...
 
 
@@ -164,8 +169,13 @@ class FileStore:
     def count_sent_since(self, since: datetime) -> int:
         return sum(1 for a in read_alerts(self._cfg.data_dir) if a.sent_at >= since)
 
-    def record_check(self, at: datetime, ok: bool, errors: int) -> None:
+    def record_check(
+        self, at: datetime, ok: bool, errors: int, maintenance_since: datetime | None = None
+    ) -> None:
         return None  # 單人版：最後檢查時間只寫 last_check.json
+
+    def maintenance_since(self) -> datetime | None:
+        return None  # 單人版不記維護開始時間：每次維護都從這次算起
 
 
 # ---------------------------------------------------------------------------
@@ -441,21 +451,52 @@ class SupabaseStore:
     def flush(self) -> bool:
         return self._changed  # 每次都已直接寫入，這裡只回報有沒有變更
 
-    def record_check(self, at: datetime, ok: bool, errors: int) -> None:
-        """upsert check_status 唯一的一列（id=1）。公開資訊：只有時間、成功與否、錯誤數量。"""
+    def record_check(
+        self, at: datetime, ok: bool, errors: int, maintenance_since: datetime | None = None
+    ) -> None:
+        """upsert check_status 唯一的一列（id=1）。公開資訊：只有時間、成功與否、錯誤數量、
+        兆豐維護的開始時間（沒有維護時寫 null，把上次的維護狀態清掉）。
+
+        maintenance_since 欄位的 migration（20261219165216）比程式晚套用時：
+        Supabase 回「找不到欄位」→ 改用沒有這一欄的舊格式再寫一次，檢查時間照樣更新。
+        """
+        body = {
+            "id": 1,
+            "checked_at": at.isoformat(timespec="seconds"),
+            "ok": ok,
+            "errors": errors,
+            "updated_at": at.isoformat(timespec="seconds"),
+        }
+        since = maintenance_since.isoformat(timespec="seconds") if maintenance_since else None
+        try:
+            self._upsert_check({**body, "maintenance_since": since})
+        except StoreError as exc:
+            if "maintenance_since" not in str(exc):
+                raise
+            self._upsert_check(body)
+
+    def _upsert_check(self, body: dict) -> None:
         self._request(
             "POST",
             "check_status",
             params={"on_conflict": "id"},
             headers={"Prefer": "resolution=merge-duplicates,return=minimal"},
-            json={
-                "id": 1,
-                "checked_at": at.isoformat(timespec="seconds"),
-                "ok": ok,
-                "errors": errors,
-                "updated_at": at.isoformat(timespec="seconds"),
-            },
+            json=body,
         )
+
+    def maintenance_since(self) -> datetime | None:
+        """上一次檢查記下的兆豐維護開始時間（沒有維護、或欄位還沒建立時回 None）。"""
+        try:
+            resp = self._request(
+                "GET", "check_status", params={"select": "maintenance_since", "id": "eq.1"}
+            )
+        except StoreError as exc:
+            if "maintenance_since" in str(exc):
+                return None  # migration 還沒套用：每次維護都從這次算起
+            raise
+        rows = resp.json()
+        value = rows[0].get("maintenance_since") if isinstance(rows, list) and rows else None
+        return datetime.fromisoformat(value) if isinstance(value, str) and value else None
 
 
 class ReadOnlyStore:
@@ -513,8 +554,14 @@ class ReadOnlyStore:
     def record_push_result(self, device, outcome: str, now: datetime) -> None:
         self._log(f"[dry-run] 不寫入推播結果（{outcome}）")
 
-    def record_check(self, at: datetime, ok: bool, errors: int) -> None:
-        self._log(f"[dry-run] 不寫入檢查狀態（ok={ok}、錯誤 {errors} 個）")
+    def record_check(
+        self, at: datetime, ok: bool, errors: int, maintenance_since: datetime | None = None
+    ) -> None:
+        note = "、兆豐維護中" if maintenance_since else ""
+        self._log(f"[dry-run] 不寫入檢查狀態（ok={ok}、錯誤 {errors} 個{note}）")
+
+    def maintenance_since(self) -> datetime | None:
+        return self._inner.maintenance_since()
 
 
 def _row_to_watch(row: dict) -> Watch:

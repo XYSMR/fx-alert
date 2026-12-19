@@ -616,7 +616,9 @@ def test_record_check_upserts_single_public_row():
     assert "resolution=merge-duplicates" in call["headers"]["Prefer"]
     body = call["json"]
     assert body["id"] == 1 and body["ok"] is False and body["errors"] == 2
-    assert set(body) == {"id", "checked_at", "ok", "errors", "updated_at"}  # 沒有錯誤訊息
+    # 沒有錯誤訊息；沒有維護時 maintenance_since 寫 null（把上次的維護狀態清掉）
+    assert set(body) == {"id", "checked_at", "ok", "errors", "updated_at", "maintenance_since"}
+    assert body["maintenance_since"] is None
 
 
 def test_check_status_failure_is_only_a_note(tmp_path):
@@ -649,3 +651,171 @@ def test_dry_run_does_not_write_check_status():
     ReadOnlyStore(inner, log=logs.append).record_check(NOW, ok=True, errors=0)
     assert session.calls == []
     assert logs == ["[dry-run] 不寫入檢查狀態（ok=True、錯誤 0 個）"]
+
+
+# ---------- 兆豐銀行維護（check_status.maintenance_since） ----------
+
+MISSING_COLUMN = {
+    "code": "PGRST204",
+    "message": (
+        "Could not find the 'maintenance_since' column of 'check_status' in the schema cache"
+    ),
+}
+
+
+def test_record_check_writes_maintenance_since():
+    store, session = sb(FakeResponse(201, None))
+    since = NOW.replace(hour=0, minute=5)
+    store.record_check(NOW, ok=True, errors=0, maintenance_since=since)
+    assert session.calls[0]["json"]["maintenance_since"] == since.isoformat(timespec="seconds")
+
+
+def test_record_check_falls_back_when_column_is_missing():
+    """migration 還沒套用：找不到欄位 → 用舊格式再寫一次，檢查時間照樣更新。"""
+    store, session = sb(FakeResponse(400, MISSING_COLUMN), FakeResponse(201, None))
+    store.record_check(NOW, ok=True, errors=0, maintenance_since=NOW)
+    assert len(session.calls) == 2
+    assert "maintenance_since" in session.calls[0]["json"]
+    assert "maintenance_since" not in session.calls[1]["json"]
+
+
+def test_record_check_other_errors_still_raise():
+    store, _ = sb(FakeResponse(404, {"message": "relation public.check_status does not exist"}))
+    with pytest.raises(StoreError):
+        store.record_check(NOW, ok=True, errors=0)
+
+
+def test_maintenance_since_reads_previous_start():
+    store, session = sb(FakeResponse(body=[{"maintenance_since": "2026-12-20T00:05:01+08:00"}]))
+    assert store.maintenance_since() == datetime(2026, 12, 20, 0, 5, 1, tzinfo=TAIPEI)
+    assert session.calls[0]["params"] == {"select": "maintenance_since", "id": "eq.1"}
+
+
+def test_maintenance_since_none_when_not_in_maintenance_or_column_missing():
+    store, _ = sb(FakeResponse(body=[{"maintenance_since": None}]))
+    assert store.maintenance_since() is None
+    store, _ = sb(FakeResponse(body=[]))
+    assert store.maintenance_since() is None
+    store, _ = sb(
+        FakeResponse(
+            400,
+            {"code": "42703", "message": "column check_status.maintenance_since does not exist"},
+        )
+    )
+    assert store.maintenance_since() is None
+
+
+def test_dry_run_mentions_maintenance_without_writing():
+    logs = []
+    inner, session = sb()
+    ReadOnlyStore(inner, log=logs.append).record_check(
+        NOW, ok=True, errors=0, maintenance_since=NOW
+    )
+    assert session.calls == []
+    assert logs == ["[dry-run] 不寫入檢查狀態（ok=True、錯誤 0 個、兆豐維護中）"]
+
+
+def _maintenance():
+    from fx_alert.fetcher import BankMaintenance
+
+    raise BankMaintenance("兆豐銀行官網系統維護中（回傳暫停服務公告）")
+
+
+def test_bank_maintenance_is_skipped_not_failed(tmp_path):
+    """兆豐維護：不算錯誤（exit 0），記下開始時間，網頁的退回方案也看得到。"""
+    session = FakeSession(
+        FakeResponse(body=[]),  # load_watches
+        FakeResponse(body=[{"maintenance_since": None}]),  # 上一次沒有維護
+        FakeResponse(201, None),  # record_check
+    )
+    store = SupabaseStore(SupabaseConfig(URL, KEY), session=session)
+    logs = []
+    r = main_mod.run_check(
+        make_cfg(tmp_path),
+        DryRunNotifier(out=io.StringIO()),
+        EMAIL,
+        now=NOW,
+        fetch=_maintenance,
+        log=logs.append,
+        store=store,
+    )
+    assert r.exit_code == 0 and r.errors == [] and r.notified == []
+    assert r.maintenance_since == NOW
+    body = session.calls[-1]["json"]
+    assert body["ok"] is True and body["errors"] == 0
+    assert body["maintenance_since"] == NOW.isoformat(timespec="seconds")
+    assert any(line.startswith("略過：兆豐銀行官網系統維護中") for line in logs)
+    last = json.loads(next(tmp_path.rglob("last_check.json")).read_text(encoding="utf-8"))
+    assert last["ok"] is True and "maintenance_since" in last
+
+
+def test_bank_maintenance_keeps_first_start_time(tmp_path):
+    """維護持續中：沿用第一次記下的開始時間，不是每次都從頭算。"""
+    first = NOW.replace(hour=8, minute=5)
+    session = FakeSession(
+        FakeResponse(body=[]),
+        FakeResponse(body=[{"maintenance_since": first.isoformat()}]),
+        FakeResponse(201, None),
+    )
+    store = SupabaseStore(SupabaseConfig(URL, KEY), session=session)
+    r = main_mod.run_check(
+        make_cfg(tmp_path),
+        DryRunNotifier(out=io.StringIO()),
+        EMAIL,
+        now=NOW,
+        fetch=_maintenance,
+        log=lambda _: None,
+        store=store,
+    )
+    assert r.exit_code == 0
+    assert r.maintenance_since == first
+    assert session.calls[-1]["json"]["maintenance_since"] == first.isoformat(timespec="seconds")
+
+
+def test_bank_maintenance_longer_than_12_hours_is_an_error(tmp_path):
+    """維護超過 12 小時：當成錯誤（Actions 變紅、healthchecks 收到 /fail）。
+
+    避免真的壞掉卻沒人發現。
+    """
+    first = datetime(2026, 11, 8, 21, 0, tzinfo=TAIPEI)  # NOW 的 13 小時前
+    session = FakeSession(
+        FakeResponse(body=[]),
+        FakeResponse(body=[{"maintenance_since": first.isoformat()}]),
+        FakeResponse(201, None),
+    )
+    store = SupabaseStore(SupabaseConfig(URL, KEY), session=session)
+    r = main_mod.run_check(
+        make_cfg(tmp_path),
+        DryRunNotifier(out=io.StringIO()),
+        EMAIL,
+        now=NOW,
+        fetch=_maintenance,
+        log=lambda _: None,
+        store=store,
+    )
+    assert r.exit_code == 1
+    assert len(r.errors) == 1 and "超過 12 小時" in r.errors[0]
+    body = session.calls[-1]["json"]
+    assert body["ok"] is False and body["maintenance_since"] == first.isoformat(timespec="seconds")
+
+
+def test_back_to_normal_clears_maintenance(tmp_path):
+    """兆豐恢復後的第一次檢查：maintenance_since 寫回 null，網頁不再顯示維護中。"""
+    session = FakeSession(
+        FakeResponse(body=[]),  # load_watches
+        FakeResponse(200, [], headers={"Content-Range": "*/0"}),  # count_sent_since
+        FakeResponse(body=[]),  # load_trips
+        FakeResponse(201, None),  # record_check
+    )
+    store = SupabaseStore(SupabaseConfig(URL, KEY), session=session)
+    r = main_mod.run_check(
+        make_cfg(tmp_path),
+        DryRunNotifier(out=io.StringIO()),
+        EMAIL,
+        now=NOW,
+        fetch=lambda: mega_json(),
+        log=lambda _: None,
+        store=store,
+    )
+    assert r.exit_code == 0 and r.maintenance_since is None
+    assert session.calls[-1]["json"]["maintenance_since"] is None

@@ -309,6 +309,14 @@ function statusLine(data, now = new Date()) {
   if (lc.ok === false) {
     return { tone: "bad", text: `✕ 最近一次更新失敗・${when}`, link: true };
   }
+  if (lc.maintenance_since) {
+    // 兆豐銀行官網維護（例如週日凌晨）：不是我們壞掉，只是暫時拿不到新的牌告
+    return {
+      tone: "warn",
+      text: `⚠ 兆豐銀行系統維護中（${formatTime(lc.maintenance_since)} 起），匯率暫停更新，銀行恢復後自動繼續`,
+      link: false,
+    };
+  }
   if (hours && !inCheckHours(hours, now)) {
     return { tone: "idle", text: `目前非檢查時段，下次更新：${nextCheck(hours, now)}・最後更新 ${when}`, link: false };
   }
@@ -326,9 +334,12 @@ function statusLine(data, now = new Date()) {
  */
 function checkStatusRecord(rows) {
   if (!Array.isArray(rows) || rows.length !== 1 || !rows[0] || typeof rows[0] !== "object") return null;
-  const { checked_at: at, ok, errors } = rows[0];
+  const { checked_at: at, ok, errors, maintenance_since: since } = rows[0];
   if (typeof at !== "string" || Number.isNaN(Date.parse(at)) || typeof ok !== "boolean") return null;
-  return { at, ok, errors: Number.isInteger(errors) ? errors : 0 };
+  const record = { at, ok, errors: Number.isInteger(errors) ? errors : 0 };
+  // 兆豐維護中才有這個時間；欄位還沒建立或沒有維護時不加
+  if (typeof since === "string" && !Number.isNaN(Date.parse(since))) record.maintenance_since = since;
+  return record;
 }
 
 /**
@@ -339,7 +350,9 @@ function checkStatusRecord(rows) {
 function fallbackLastCheck(data) {
   const lc = data && data.last_check;
   if (!data || !data.generated_at || Number.isNaN(Date.parse(data.generated_at))) return lc ?? null;
-  return { at: data.generated_at, ok: !(lc && lc.ok === false), errors: (lc && lc.errors) || 0 };
+  const record = { at: data.generated_at, ok: !(lc && lc.ok === false), errors: (lc && lc.errors) || 0 };
+  if (lc && lc.maintenance_since) record.maintenance_since = lc.maintenance_since;
+  return record;
 }
 
 /**
@@ -357,13 +370,16 @@ function statusRecord(remote, data) {
   return remote;
 }
 
-/** 用 publishable key 讀 check_status（公開資訊）。任何錯誤、逾時都回傳 null，不丟例外 */
+/**
+ * 用 publishable key 讀 check_status（公開資訊）。任何錯誤、逾時都回傳 null，不丟例外。
+ * select=*：maintenance_since（兆豐維護）欄位還沒建立時也讀得到其他欄位。
+ */
 async function fetchCheckStatus(auth, { timeoutMs = 4000, fetchFn = globalThis.fetch } = {}) {
   if (!auth || !auth.url || !auth.key || typeof fetchFn !== "function") return null;
   const ctrl = typeof AbortController === "function" ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    const res = await fetchFn(`${auth.url}/rest/v1/check_status?select=checked_at,ok,errors&id=eq.1`, {
+    const res = await fetchFn(`${auth.url}/rest/v1/check_status?select=*&id=eq.1`, {
       headers: { apikey: auth.key },
       cache: "no-store",
       signal: ctrl ? ctrl.signal : undefined,

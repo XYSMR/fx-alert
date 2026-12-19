@@ -553,7 +553,7 @@ test("Supabase 讀得到：用比較新的那一份（check_status 每次檢查�
     return { ok: true, json: async () => [{ checked_at: "2026-11-16T03:35:10+00:00", ok: true, errors: 0 }] };
   };
   const remote = await app.fetchCheckStatus(auth, { fetchFn });
-  assert.equal(seen.url, "https://example.supabase.co/rest/v1/check_status?select=checked_at,ok,errors&id=eq.1");
+  assert.equal(seen.url, "https://example.supabase.co/rest/v1/check_status?select=*&id=eq.1");
   assert.equal(seen.opts.headers.apikey, "sb_publishable_x");
   assert.equal(app.statusRecord(remote, CS_DATA), remote);
   const s = app.statusLine({ ...CS_DATA, last_check: app.statusRecord(remote, CS_DATA) }, CS_AT("2026-11-16T11:40:00+08:00"));
@@ -638,4 +638,34 @@ test("A10 事件不經過 app.js：app.js 沒有任何事件記錄；登入流�
   const v2 = read("layout2.js");
   for (const e of ['record("trip_created", "trip_plan")', 'record("quick_target_clicked", "quick_target")',
     'record("alert_saved", "quick_target")']) assert.ok(v2.includes(e), e);
+});
+
+
+// ---------- 兆豐銀行維護中（check_status.maintenance_since） ----------
+
+test("checkStatusRecord：有維護開始時間才帶出來；格式不對就忽略", () => {
+  const row = { checked_at: "2026-12-19T16:35:01+00:00", ok: true, errors: 0 };
+  assert.deepEqual(app.checkStatusRecord([{ ...row, maintenance_since: "2026-12-19T16:05:01+00:00" }]),
+    { at: row.checked_at, ok: true, errors: 0, maintenance_since: "2026-12-19T16:05:01+00:00" });
+  assert.deepEqual(app.checkStatusRecord([{ ...row, maintenance_since: null }]), { at: row.checked_at, ok: true, errors: 0 });
+  assert.deepEqual(app.checkStatusRecord([{ ...row, maintenance_since: "壞掉" }]), { at: row.checked_at, ok: true, errors: 0 });
+});
+
+test("狀態列：兆豐維護中 → 提醒維護和開始時間，不顯示成失敗、不附「查看原因」", () => {
+  const data = {
+    ...CS_DATA,
+    business_hours: { weekdays_only: false, start: "00:00", end: "23:59", first_check: "00:05", interval_minutes: 30 },
+  };
+  const lc = { at: "2026-12-20T00:35:01+08:00", ok: true, errors: 0, maintenance_since: "2026-12-20T00:05:01+08:00" };
+  const s = app.statusLine({ ...data, last_check: lc }, CS_AT("2026-12-20T00:40:00+08:00"));
+  assert.equal(s.tone, "warn");
+  assert.equal(s.link, false);
+  assert.match(s.text, /兆豐銀行系統維護中（12\/20 00:05 起），匯率暫停更新/);
+  assert.match(s.text, /銀行恢復後自動繼續$/);
+  // 維護超過 12 小時：check 回報錯誤 → 照實顯示失敗
+  const failed = { ...lc, ok: false, errors: 1 };
+  assert.equal(app.statusLine({ ...data, last_check: failed }, CS_AT("2026-12-20T12:40:00+08:00")).tone, "bad");
+  // Supabase 讀不到時，data.json 的 last_check 也帶得出維護狀態
+  const fallback = app.statusRecord(null, { ...data, generated_at: "2026-12-20T00:36:00+08:00", last_check: lc });
+  assert.equal(fallback.maintenance_since, lc.maintenance_since);
 });
